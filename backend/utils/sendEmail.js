@@ -26,14 +26,16 @@ const feeRequiredEmail = require('../templates/email/feeRequired');
 const upgradePromoEmail = require('../templates/email/upgradePromo');
 const withdrawalCodeEmail = require('../templates/email/withdrawalCode');
 
-console.log('📧 Gmail SMTP Setup');
+console.log('📧 Resend SMTP Setup');
 
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
+  host: process.env.SMTP_HOST || 'smtp.resend.com',
+  port: parseInt(process.env.SMTP_PORT) || 465,
+  secure: true, // true for port 465
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
-  }
+    user: process.env.SMTP_USER || 'resend',
+    pass: process.env.RESEND_API_KEY || process.env.EMAIL_PASSWORD,
+  },
 });
 
 const sendEmail = async (options) => {
@@ -132,7 +134,6 @@ const sendEmail = async (options) => {
       html = planUpgradeEmail(name, packageName, planDetails);
       break;
     case 'feeRequired':
-      // Type-specific subject lines
       const feeSubjects = {
         processing: `Notice: Processing Fee for Your Account`,
         tax: `Notice: Withdrawal Tax Fee Update`,
@@ -160,12 +161,10 @@ const sendEmail = async (options) => {
       html = investmentConfirmedEmail(name, options.plan, options.amount, options.dailyProfit, options.totalProfit, options.maturityAmount, options.roiRate, options.duration, options.startDate, options.maturityDate);
       subject = subject || `Your ${options.plan} Investment is Now Active`;
       break;
-
     case 'investmentMatured':
       html = investmentMaturedEmail(name, options.plan, options.amount, options.totalProfit, options.maturityAmount, options.roiRate, options.duration);
       subject = subject || `🎉 Your ${options.plan} Investment Has Matured!`;
       break;
-
     case 'withdrawalCode':
       subject = 'Your Withdrawal Code 🔐 — Quantyrex Markets';
       html = withdrawalCodeEmail(name, code);
@@ -178,22 +177,24 @@ const sendEmail = async (options) => {
       break;
   }
 
+  const fromEmail = process.env.EMAIL_FROM || 'support@quantyrexmarkets.trade';
+
   try {
     console.log('📧 Attempting to send email to:', to);
     console.log('📧 Subject:', subject);
     console.log('📧 Type:', type);
-    
+
     const info = await transporter.sendMail({
-      from: `"Quantyrex Markets" <${process.env.EMAIL_USER}>`,
+      from: `"Quantyrex Markets" <${fromEmail}>`,
       to,
       subject,
       html
     });
-    
+
     console.log('✅ Email sent successfully!');
     console.log('📬 Message ID:', info.messageId);
     console.log('📬 Response:', info.response);
-    
+
     return { success: true };
   } catch (error) {
     console.error('❌ Email sending failed!');
