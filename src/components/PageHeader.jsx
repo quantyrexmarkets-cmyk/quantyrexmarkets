@@ -42,7 +42,7 @@ export default function PageHeader({ title }) {
 
           {/* Balance */}
           <button type="button" style={{ padding: '5px 10px', background: t.cardBg, border: `1px solid ${t.border}`, color: t.text, fontSize: '11px', cursor: 'default', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-            <span style={{ color: '#f7931a' }}>₿</span> {formatAmount(balance, user?.currency)}
+            <span style={{ color: '#f7931a' }}>₿</span> <span className="notranslate" translate="no">{formatAmount(balance, user?.currency)}</span>
           </button>
 
           {/* Trade */}

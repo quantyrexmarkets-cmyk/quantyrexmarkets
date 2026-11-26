@@ -183,7 +183,7 @@ export default function Dashboard() {
           </button>
 
           <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px', alignItems: 'stretch' }}>
-            <button type="button" onClick={() => getDashboard().then(data => setDashData(data))} style={{ padding: '5px 10px', background: t.cardBg, border: `1px solid ${t.tableOuterBorder}`, color: t.text, fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}><span style={{ color: '#f7931a' }}>₿</span> {u.balance ? formatAmount(u.balance, u.currency) : '0.00'}</button>
+            <button type="button" onClick={() => getDashboard().then(data => setDashData(data))} style={{ padding: '5px 10px', background: t.cardBg, border: `1px solid ${t.tableOuterBorder}`, color: t.text, fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}><span style={{ color: '#f7931a' }}>₿</span> <span className="notranslate" translate="no">{u.balance ? formatAmount(u.balance, u.currency) : "0.00"}</span></button>
             <button type="button" onClick={() => navigate('/dashboard/live-trading')} style={{ padding: '5px 10px', background: 'transparent', border: '1px solid #6366f1', color: t.text, fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}><RefreshCw size={11}/> Trade</button>
             <div style={{ position: 'relative' }}>
                       <button type="button" onClick={() => { const readIds = JSON.parse(localStorage.getItem('readNotifications') || '[]'); setNotifications(prev => prev.map(n => ({ ...n, unread: readIds.includes(String(n.id)) ? false : n.unread }))); setShowNotifications(!showNotifications); setShowProfileMenu(false); }} style={{ background: 'none', border: 'none', color: t.text, cursor: 'pointer', padding: '5px 8px', position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -345,7 +345,7 @@ export default function Dashboard() {
                     <span style={{ color: t.subText, fontSize: '12px', fontWeight: '600' }}>Account Balance</span>
                   </div>
                   <div style={{ color: t.subText, fontSize: '11px', marginBottom: '10px' }}>Your available funds</div>
-                  <div style={{ color: t.text, fontSize: '16px', fontWeight: '700', marginBottom: '6px' }}>{formatAmountWithCode(u.balance || 0, u.currency)}</div>
+                  <div style={{ color: t.text, fontSize: '16px', fontWeight: '700', marginBottom: '6px' }}><span className="notranslate" translate="no">{formatAmountWithCode(u.balance || 0, u.currency)}</span></div>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: t.border, padding: '4px 12px', borderRadius: '20px', marginBottom: '8px' }}>
                     <svg width='12' height='12' fill='none' stroke={t.subText} viewBox='0 0 24 24' strokeWidth='2'><polyline points='20 6 9 17 4 12'/></svg>
                     <span style={{ color: t.subText, fontSize: '11px' }}>Available for Withdrawal</span>
@@ -386,7 +386,7 @@ export default function Dashboard() {
                       <span style={{ color: t.subText, fontSize: 'clamp(9px, 2vw, 11px)' }}>{s.label}</span>
                       <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: s.iconBg + '20', border: `1px solid ${s.iconBg}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{s.icon}</div>
                     </div>
-                    <div style={{ color: t.text, fontWeight: '700', fontSize: 'clamp(12px, 2.5vw, 16px)', marginBottom: '8px' }}>{s.value}</div>
+                    <div style={{ color: t.text, fontWeight: '700', fontSize: 'clamp(12px, 2.5vw, 16px)', marginBottom: '8px' }}><span className="notranslate" translate="no">{s.value}</span></div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ color: t.subText, fontSize: '8px' }}>{s.btc}</span>
                       {s.hasViewTrade && <button type="button" onClick={() => navigate('/dashboard/packages')} style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)', color: '#818cf8', fontSize: '8px', padding: '2px 6px', cursor: 'pointer', borderRadius: '4px' }}>View</button>}
