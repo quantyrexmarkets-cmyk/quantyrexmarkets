@@ -26,6 +26,7 @@
     "react-icons": "^5.0.0",
     "react-router-dom": "^6.26.0",
     "react-toastify": "^11.1.0",
+    "resend": "^6.40.1",
     "sharp": "^0.34.5",
     "vercel": "^50.42.0"
   },

@@ -1,4 +1,4 @@
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
 // Import templates
 const welcomeEmail = require('../templates/email/welcome');
@@ -26,17 +26,8 @@ const feeRequiredEmail = require('../templates/email/feeRequired');
 const upgradePromoEmail = require('../templates/email/upgradePromo');
 const withdrawalCodeEmail = require('../templates/email/withdrawalCode');
 
-console.log('📧 Resend SMTP Setup');
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.resend.com',
-  port: parseInt(process.env.SMTP_PORT) || 465,
-  secure: true, // true for port 465
-  auth: {
-    user: process.env.SMTP_USER || 'resend',
-    pass: process.env.RESEND_API_KEY || process.env.EMAIL_PASSWORD,
-  },
-});
+console.log('📧 Initializing Resend API Client');
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const sendEmail = async (options) => {
   const {
@@ -180,27 +171,27 @@ const sendEmail = async (options) => {
   const fromEmail = process.env.EMAIL_FROM || 'support@quantyrexmarkets.trade';
 
   try {
-    console.log('📧 Attempting to send email to:', to);
+    console.log('📧 Attempting to send email via Resend API to:', to);
     console.log('📧 Subject:', subject);
-    console.log('📧 Type:', type);
 
-    const info = await transporter.sendMail({
-      from: `"Quantyrex Markets" <${fromEmail}>`,
-      to,
+    const { data, error } = await resend.emails.send({
+      from: `Quantyrex Markets <${fromEmail}>`,
+      to: [to],
       subject,
-      html
+      html,
     });
 
-    console.log('✅ Email sent successfully!');
-    console.log('📬 Message ID:', info.messageId);
-    console.log('📬 Response:', info.response);
+    if (error) {
+      console.error('❌ Resend API Error:', error);
+      return { success: false, error: error.message };
+    }
 
-    return { success: true };
+    console.log('✅ Email sent successfully via Resend API!');
+    console.log('📬 Message ID:', data.id);
+
+    return { success: true, id: data.id };
   } catch (error) {
-    console.error('❌ Email sending failed!');
-    console.error('Error message:', error.message);
-    console.error('Error code:', error.code);
-    console.error('Full error:', JSON.stringify(error, null, 2));
+    console.error('❌ Resend execution error:', error.message);
     return { success: false, error: error.message };
   }
 };
