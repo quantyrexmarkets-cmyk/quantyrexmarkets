@@ -240,31 +240,66 @@ export default function AdminManageUser() {
           )}
         </S>
 
-        <S title="Manage Fees" t={t}>
+                <S title="Manage Fees" t={t}>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'6px', marginBottom:'6px' }}>
             <select value={feeType} onChange={e=>setFeeType(e.target.value)} style={{ ...inp, marginBottom:0 }}>
-              <option value="processing">Processing Fee</option>
-              <option value="tax">Tax / Compliance</option>
-              <option value="commission">Commission</option>
-              <option value="custom">Custom</option>
+              <option value="processing">Withdrawal Processing Fee</option>
+              <option value="commission">Commission Fee</option>
+              <option value="tax">Tax / Compliance Fee</option>
+              <option value="conversion">Conversion Fee</option>
+              <option value="inactivity">Inactivity Fee</option>
+              <option value="maintenance">Maintenance Fee</option>
+              <option value="custom">Custom Fee</option>
             </select>
-            <input ref={feeAmountRef} placeholder="Amount" type="text" inputMode="numeric" onInput={formatNumberInput} style={{ ...inp, marginBottom:0 }}/>
+            <input ref={feeAmountRef} placeholder={`Amount in ${getCurrencyCode(user.currency)}`} type="text" inputMode="numeric" onInput={formatNumberInput} style={{ ...inp, marginBottom:0 }}/>
           </div>
-          <input ref={feeLabelRef} placeholder="Fee Name (e.g. IRS Tax)" style={inp}/>
+          <input ref={feeLabelRef} placeholder="Fee Name (e.g. Tax Compliance Fee)" style={inp}/>
+          <textarea ref={feeDescRef} placeholder="Fee Description (shown on popup)..." rows={2} style={{ ...inp, resize:'vertical' }}/>
           {btn(async()=>{
-            const amt = toUSD(parseFloat(String(feeAmountRef.current?.value||'0').replace(/,/g, '')), user.currency);
-            await api('/users/'+id+'/fees','POST',{type:feeType,label:feeLabelRef.current?.value||feeType,amount:amt});
+            const rawVal = parseFloat(String(feeAmountRef.current?.value||'0').replace(/,/g, ''));
+            if (!rawVal || rawVal <= 0) return showMsg('Enter valid amount');
+            const amt = toUSD(rawVal, user.currency);
+            await api('/users/'+id+'/fees','POST',{type:feeType,label:feeLabelRef.current?.value||feeType,description:feeDescRef.current?.value||'',amount:amt});
             await syncUser();
-            feeAmountRef.current.value=''; feeLabelRef.current.value='';
-            showMsg('Fee added');
+            if (feeAmountRef.current) feeAmountRef.current.value='';
+            if (feeLabelRef.current) feeLabelRef.current.value='';
+            if (feeDescRef.current) feeDescRef.current.value='';
+            showMsg('Fee added & email sent');
           }, 'Add Fee & Notify', <Plus size={12}/>)}
-          
-          {(user.pendingFees||[]).map(fee=>(
-            <div key={fee._id} style={{ display:'flex', justifyContent:'space-between', padding:'8px 0', borderTop:`1px solid ${t.border}` }}>
-              <div style={{ fontSize:'10px' }}>{fee.label} - <b>{formatAmountWithUSD(fee.amount, user.currency)}</b></div>
-              <button onClick={async()=>{await api('/users/'+id+'/fees/'+fee._id,'DELETE');await syncUser();}} style={{ color:'#ef4444', border:'none', background:'none', cursor:'pointer' }}><X size={14}/></button>
-            </div>
-          ))}
+
+          <div style={{ marginTop:'10px' }}>
+            {(user.pendingFees||[]).length === 0 ? (
+              <div style={{ color:t.faintText, fontSize:'10px', textAlign:'center', padding:'8px 0' }}>No pending fees</div>
+            ) : (user.pendingFees||[]).map(fee=>(
+              <div key={fee._id} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'8px 0', borderTop:`1px solid ${t.border}` }}>
+                <div>
+                  <div style={{ fontSize:'11px', fontWeight:'600' }}>{fee.label}</div>
+                  <div style={{ fontSize:'10px', color:t.subText }}><span className="notranslate" translate="no">{formatAmountWithUSD(fee.amount, user.currency)}</span></div>
+                </div>
+                <div style={{ display:'flex', gap:'6px', alignItems:'center' }}>
+                  <span style={{ padding:'2px 8px', borderRadius:'12px', fontSize:'9px', fontWeight:'700', background: fee.paid ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)', color: fee.paid ? '#22c55e' : '#ef4444', border: fee.paid ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(239,68,68,0.3)' }}>
+                    {fee.paid ? '✓ Paid' : 'Unpaid'}
+                  </span>
+                  {!fee.paid && (
+                    <button type="button" onClick={async()=>{
+                      await api('/users/'+id+'/fees/'+fee._id+'/paid','PUT');
+                      await syncUser();
+                      showMsg('Marked as paid');
+                    }} style={{ padding:'4px 10px', background:'#22c55e', color:'white', border:'none', borderRadius:'6px', fontSize:'10px', fontWeight:'700', cursor:'pointer', display:'inline-flex', alignItems:'center', gap:'3px' }}>
+                      <Check size={11} strokeWidth={3}/> Mark Paid
+                    </button>
+                  )}
+                  <button type="button" onClick={async()=>{
+                    await api('/users/'+id+'/fees/'+fee._id,'DELETE');
+                    await syncUser();
+                    showMsg('Fee removed');
+                  }} style={{ color:'#ef4444', border:'none', background:'none', cursor:'pointer', padding:'4px' }}>
+                    <Trash2 size={13}/>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </S>
       </div>
 
