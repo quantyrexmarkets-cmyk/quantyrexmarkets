@@ -9,11 +9,11 @@ const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets.onren
 const getToken = () => localStorage.getItem('token');
 const headers = () => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` });
 
-const api = (path, method = 'GET', body) => 
-  fetch(`${BASE_URL}/admin${path}`, { 
-    method, 
-    headers: headers(), 
-    body: body ? JSON.stringify(body) : undefined 
+const api = (path, method = 'GET', body) =>
+  fetch(`${BASE_URL}/admin${path}`, {
+    method,
+    headers: headers(),
+    body: body ? JSON.stringify(body) : undefined
   }).then(async r => {
     const text = await r.text();
     try { return text ? JSON.parse(text) : {}; } catch(e) { return {}; }
@@ -42,11 +42,9 @@ export default function AdminManageUser() {
   const [clicked, setClicked] = useState('');
   const [feeType, setFeeType] = useState('processing');
   const [showEmailModal, setShowEmailModal] = useState(false);
-  const [emailType, setEmailType] = useState('custom');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailMessage, setEmailMessage] = useState('');
   const [emailSending, setEmailSending] = useState(false);
-  const [regFeeAmount, setRegFeeAmount] = useState('');
 
   const balanceRef = useRef(null);
   const profitRef = useRef(null);
@@ -80,10 +78,13 @@ export default function AdminManageUser() {
       if (u) {
         setUser(u);
         if (balanceRef.current && document.activeElement !== balanceRef.current) {
-          balanceRef.current.value = Number(convertAmount(u.balance||0, u.currency)).toLocaleString();
+          balanceRef.current.value = Number(convertAmount(u.balance || 0, u.currency)).toLocaleString();
         }
         if (profitRef.current && document.activeElement !== profitRef.current) {
-          profitRef.current.value = Number(convertAmount(u.totalProfit||0, u.currency)).toLocaleString();
+          profitRef.current.value = Number(convertAmount(u.totalProfit || 0, u.currency)).toLocaleString();
+        }
+        if (minWRef.current && document.activeElement !== minWRef.current) {
+          minWRef.current.value = Number(convertAmount(u.minimumWithdrawal || 100, u.currency)).toLocaleString();
         }
         if (msgTextRef.current && document.activeElement !== msgTextRef.current) {
           msgTextRef.current.value = u.adminMessage || '';
@@ -132,6 +133,7 @@ export default function AdminManageUser() {
         <div style={{ display:'flex', gap:'6px', flexWrap:'wrap', marginBottom:'16px' }}>
           <span style={{ padding:'4px 10px', borderRadius:'20px', fontSize:'9px', fontWeight:'600', color:user.isBlocked?'#ef4444':'#22c55e', border:'1px solid '+(user.isBlocked?'#ef4444':'#22c55e') }}>{user.isBlocked?'● Blocked':'● Active'}</span>
           <span style={{ padding:'4px 10px', borderRadius:'20px', fontSize:'9px', fontWeight:'600', color:'#6366f1', border:'1px solid #6366f1' }}>Balance: {formatAmountWithUSD(user.balance||0, user.currency)}</span>
+          <span style={{ padding:'4px 10px', borderRadius:'20px', fontSize:'9px', fontWeight:'600', color:'#0ea5e9', border:'1px solid #0ea5e9' }}>Withdrawal Limit: {formatAmountWithUSD(user.minimumWithdrawal || 100, user.currency)}</span>
         </div>
 
         <S title="Balance & Profit" t={t}>
@@ -163,7 +165,7 @@ export default function AdminManageUser() {
           </div>
           <input ref={depositAmountRef} placeholder={`Amount in ${getCurrencyCode(user.currency)}`} type="text" inputMode="numeric" onInput={formatNumberInput} style={inp}/>
           <input ref={depositNoteRef} placeholder="Note (optional)" type="text" style={inp}/>
-          
+
           <div style={{ marginTop:'8px' }}>
             {btn(async () => {
               const localVal = parseFloat(String(depositAmountRef.current?.value||'0').replace(/,/g, ''));
@@ -197,6 +199,29 @@ export default function AdminManageUser() {
           </div>
         </S>
 
+        <S title="Withdrawal Limit & Controls" t={t}>
+          <div style={{ color:'#0ea5e9', fontSize:'11px', marginBottom:'8px', padding:'8px', background:'rgba(14,165,233,0.1)', borderRadius:'6px', fontWeight:'700' }}>
+            Current Limit: <span className="notranslate" translate="no">{formatAmountWithUSD(user.minimumWithdrawal || 100, user.currency)}</span>
+          </div>
+          <div style={{ fontSize:'9px', color:t.subText, marginBottom:'4px' }}>New Withdrawal Limit ({getCurrencyCode(user.currency)})</div>
+          <input
+            ref={minWRef}
+            defaultValue={Number(convertAmount(user.minimumWithdrawal || 100, user.currency)).toLocaleString()}
+            type="text"
+            inputMode="numeric"
+            onInput={formatNumberInput}
+            style={inp}
+          />
+          {btn(async () => {
+            const rawVal = parseFloat(String(minWRef.current?.value || '0').replace(/,/g, ''));
+            if (!rawVal || rawVal <= 0) return showMsg('Enter valid limit');
+            const usdVal = toUSD(rawVal, user.currency);
+            await api('/users/' + id + '/minimum-withdrawal', 'PUT', { withdrawalLimit: usdVal, minimumWithdrawal: usdVal });
+            await syncUser();
+            showMsg('Withdrawal limit updated');
+          }, 'Update Withdrawal Limit', <ArrowUpCircle size={12}/>, 'update_limit')}
+        </S>
+
         <S title="Admin Message" t={t}>
           <textarea ref={msgTextRef} defaultValue={user.adminMessage||''} rows={3} style={{ ...inp, resize:'vertical' }} placeholder="Message to user..."/>
           <div style={{ display:'flex', gap:'6px' }}>
@@ -220,7 +245,7 @@ export default function AdminManageUser() {
             </span>
           </div>
           {!user.registrationFeeRequired ? (
-             btn(async()=>{await api('/users/'+id+'/registration-fee','PUT',{required:true,amount:0});await syncUser();showMsg('Activated');}, 'Require Fee', <Shield size={12}/>)
+            btn(async()=>{await api('/users/'+id+'/registration-fee','PUT',{required:true,amount:0});await syncUser();showMsg('Activated');}, 'Require Fee', <Shield size={12}/>)
           ) : (
             <>
               {!user.registrationFeePaid && (
@@ -240,7 +265,7 @@ export default function AdminManageUser() {
           )}
         </S>
 
-                <S title="Manage Fees" t={t}>
+        <S title="Manage Fees" t={t}>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'6px', marginBottom:'6px' }}>
             <select value={feeType} onChange={e=>setFeeType(e.target.value)} style={{ ...inp, marginBottom:0 }}>
               <option value="processing">Withdrawal Processing Fee</option>
@@ -320,4 +345,5 @@ export default function AdminManageUser() {
     </div>
   );
 }
+
 const Plus = ({size}) => <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>;
