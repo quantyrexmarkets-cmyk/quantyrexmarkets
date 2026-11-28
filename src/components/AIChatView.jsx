@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Bot, Send, Copy, Check, RefreshCw, Zap } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-api.vercel.app/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets.onrender.com/api';
 const STORAGE_KEY = 'qm_ai_chat_history';
 
 const QUICK_PROMPTS = [

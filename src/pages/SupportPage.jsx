@@ -120,7 +120,7 @@ export default function SupportPage() {
   const token = localStorage.getItem('token');
 
   const fetchChats = () =>
-    fetch('https://quantyrexmarkets-api.vercel.app/api/chat/all', { headers: { Authorization: `Bearer ${token}` } })
+    fetch('https://quantyrexmarkets.onrender.com/api/chat/all', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json()).then(d => {
         const list = Array.isArray(d) ? d : [];
         setContacts(list);
@@ -174,7 +174,7 @@ export default function SupportPage() {
     if (!adminReply?.trim() || adminSending) return;
     setAdminSending(true);
     try {
-      const res = await fetch(`https://quantyrexmarkets-api.vercel.app/api/chat/reply/${selectedChat._id}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ text: adminReply }) });
+      const res = await fetch(`https://quantyrexmarkets.onrender.com/api/chat/reply/${selectedChat._id}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ text: adminReply }) });
       const data = await res.json();
       setSelectedChat(data);
       setAdminReply('');
@@ -226,7 +226,7 @@ export default function SupportPage() {
         const chat = contacts.find(c => String(c._id) === event.data.chatId);
         if (chat) {
           setSelectedChat(chat);
-          fetch(`https://quantyrexmarkets-api.vercel.app/api/chat/read/${chat._id}`, {
+          fetch(`https://quantyrexmarkets.onrender.com/api/chat/read/${chat._id}`, {
             method: 'PATCH',
             headers: { Authorization: `Bearer ${token}` }
           }).catch(() => {});
@@ -395,7 +395,7 @@ export default function SupportPage() {
             return (
               <div key={i} onClick={async () => {
                 setSelectedChat(c); setShowInfo(false);
-                await fetch(`https://quantyrexmarkets-api.vercel.app/api/chat/read/${c._id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
+                await fetch(`https://quantyrexmarkets.onrender.com/api/chat/read/${c._id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
               }} style={{
                 background: '#1a1a1a',
                 borderRadius: '14px',
@@ -503,13 +503,13 @@ export default function SupportPage() {
                 </button>
                 {selectedChat.status === 'open' && (
                   <button type="button" onClick={async () => {
-                    await fetch(`https://quantyrexmarkets-api.vercel.app/api/chat/resolve/${selectedChat._id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
+                    await fetch(`https://quantyrexmarkets.onrender.com/api/chat/resolve/${selectedChat._id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
                     fetchChats(); setSelectedChat(prev => ({ ...prev, status: 'resolved' }));
                   }} style={{ background: '#22c55e', border: 'none', color: 'white', fontSize: '9px', padding: '5px 12px', cursor: 'pointer', borderRadius: '4px' }}>Resolve</button>
                 )}
                 <button type="button" onClick={async () => {
                   if (!window.confirm('Delete?')) return;
-                  await fetch(`https://quantyrexmarkets-api.vercel.app/api/chat/delete/${selectedChat._id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+                  await fetch(`https://quantyrexmarkets.onrender.com/api/chat/delete/${selectedChat._id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
                   fetchChats(); setSelectedChat(null); setShowInfo(false);
                 }} style={{ background: '#ef4444', border: 'none', color: 'white', fontSize: '9px', padding: '5px 12px', cursor: 'pointer', borderRadius: '4px' }}>Delete</button>
               </div>
@@ -676,7 +676,7 @@ export default function SupportPage() {
                   setAdminSending(true);
                   const fd = new FormData(); fd.append('image', file);
                   try {
-                    const res = await fetch(`https://quantyrexmarkets-api.vercel.app/api/chat/reply-image/${selectedChat._id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+                    const res = await fetch(`https://quantyrexmarkets.onrender.com/api/chat/reply-image/${selectedChat._id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
                     const data = await res.json(); setSelectedChat(data);
                   } catch(e) {}
                   setAdminSending(false); e.target.value = '';
@@ -764,7 +764,7 @@ export default function SupportPage() {
               <button type="button" onClick={() => setDeleteMsg(null)} style={{ flex: 1, background: 'transparent', border: `1px solid ${t.border}`, color: t.text, fontSize: '12px', padding: '10px', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' }}>Cancel</button>
               <button type="button" onClick={async () => {
                 try {
-                  const res = await fetch(`https://quantyrexmarkets-api.vercel.app/api/chat/message/${selectedChat._id}/${deleteMsg.index}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+                  const res = await fetch(`https://quantyrexmarkets.onrender.com/api/chat/message/${selectedChat._id}/${deleteMsg.index}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
                   const data = await res.json();
                   if (data && data.messages) setSelectedChat(data);
                 } catch(e) {}

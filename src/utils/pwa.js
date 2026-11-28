@@ -1,5 +1,5 @@
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
-const API_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-api.vercel.app/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets.onrender.com/api';
 
 export async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
