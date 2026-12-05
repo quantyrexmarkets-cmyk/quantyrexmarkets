@@ -779,6 +779,54 @@ export default function AdminPanel() {
                   <div style={{ color: '#6366f1', fontSize: '9px', fontWeight: '700', marginBottom: '8px', textTransform: 'uppercase' }}>Advanced Controls</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     
+                                        {/* Quantyrex Pro Subscription Upgrade */}
+                    <div style={{ background: (selectedUser.subscription?.active && new Date(selectedUser.subscription?.expiresAt) > new Date()) ? 'rgba(168,85,247,0.1)' : 'rgba(99,102,241,0.08)', border: `1px solid ${(selectedUser.subscription?.active && new Date(selectedUser.subscription?.expiresAt) > new Date()) ? '#a855f7' : 'rgba(99,102,241,0.2)'}`, borderRadius: '6px', padding: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '9px', fontWeight: '700', color: (selectedUser.subscription?.active && new Date(selectedUser.subscription?.expiresAt) > new Date()) ? '#a855f7' : t.text }}>
+                          👑 Quantyrex Pro: <strong style={{ color: (selectedUser.subscription?.active && new Date(selectedUser.subscription?.expiresAt) > new Date()) ? '#22c55e' : '#64748b' }}>{(selectedUser.subscription?.active && new Date(selectedUser.subscription?.expiresAt) > new Date()) ? 'ACTIVE' : 'INACTIVE'}</strong>
+                        </span>
+                        {selectedUser.subscription?.expiresAt && (
+                          <span style={{ fontSize: '8px', color: t.subText }}>
+                            Exp: {new Date(selectedUser.subscription.expiresAt).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                        <button type="button" onClick={async () => {
+                          const res = await api(`/users/${selectedUser._id}/subscription/grant`, 'POST', { days: 365 });
+                          setSelectedUser(res.user || { ...selectedUser, subscription: { active: true, plan: 'Pro', expiresAt: new Date(Date.now() + 365*86400000) } });
+                          showMsg('Upgraded user to Pro (1 Year)');
+                        }} style={{ ...btnStyle('#a855f7'), fontSize: '8px' }}>
+                          👑 Grant Pro (1 Year)
+                        </button>
+                        <button type="button" onClick={async () => {
+                          const res = await api(`/users/${selectedUser._id}/subscription/grant`, 'POST', { days: 30 });
+                          setSelectedUser(res.user || { ...selectedUser, subscription: { active: true, plan: 'Pro', expiresAt: new Date(Date.now() + 30*86400000) } });
+                          showMsg('Upgraded user to Pro (30 Days)');
+                        }} style={{ ...btnStyle('#6366f1'), fontSize: '8px' }}>
+                          Grant Pro (30d)
+                        </button>
+                        {selectedUser.subscription?.active && (
+                          <>
+                            <button type="button" onClick={async () => {
+                              const res = await api(`/users/${selectedUser._id}/subscription/extend`, 'POST', { days: 30 });
+                              setSelectedUser(res.user || selectedUser);
+                              showMsg('Extended Pro by 30 days');
+                            }} style={{ ...btnStyle('#0ea5e9'), fontSize: '8px' }}>
+                              +30 Days
+                            </button>
+                            <button type="button" onClick={async () => {
+                              const res = await api(`/users/${selectedUser._id}/subscription/revoke`, 'POST');
+                              setSelectedUser(res.user || { ...selectedUser, subscription: { active: false } });
+                              showMsg('Pro subscription revoked');
+                            }} style={{ ...btnStyle('#ef4444'), fontSize: '8px' }}>
+                              Revoke Pro
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
                     {/* Plan Upgrade */}
                     <div style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)', borderRadius: '6px', padding: '10px' }}>
                       <div style={{ color: t.dimText, fontSize: '8px', marginBottom: '8px' }}>

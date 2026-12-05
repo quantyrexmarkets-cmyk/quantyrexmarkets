@@ -132,6 +132,9 @@ export default function AdminManageUser() {
       <div style={{ maxWidth:'600px', margin:'0 auto', padding:'16px' }}>
         <div style={{ display:'flex', gap:'6px', flexWrap:'wrap', marginBottom:'16px' }}>
           <span style={{ padding:'4px 10px', borderRadius:'20px', fontSize:'9px', fontWeight:'600', color:user.isBlocked?'#ef4444':'#22c55e', border:'1px solid '+(user.isBlocked?'#ef4444':'#22c55e') }}>{user.isBlocked?'● Blocked':'● Active'}</span>
+          <span style={{ padding:'4px 10px', borderRadius:'20px', fontSize:'9px', fontWeight:'700', color: (user.subscription?.active && new Date(user.subscription.expiresAt) > new Date()) ? '#a855f7' : '#64748b', border:'1px solid ' + ((user.subscription?.active && new Date(user.subscription.expiresAt) > new Date()) ? '#a855f7' : 'rgba(255,255,255,0.1)'), background: (user.subscription?.active && new Date(user.subscription.expiresAt) > new Date()) ? 'rgba(168,85,247,0.1)' : 'transparent' }}>
+            {(user.subscription?.active && new Date(user.subscription.expiresAt) > new Date()) ? '👑 PRO ACTIVE' : 'PRO INACTIVE'}
+          </span>
           <span style={{ padding:'4px 10px', borderRadius:'20px', fontSize:'9px', fontWeight:'600', color:'#6366f1', border:'1px solid #6366f1' }}>Balance: {formatAmountWithUSD(user.balance||0, user.currency)}</span>
           <span style={{ padding:'4px 10px', borderRadius:'20px', fontSize:'9px', fontWeight:'600', color:'#0ea5e9', border:'1px solid #0ea5e9' }}>Withdrawal Limit: {formatAmountWithUSD(user.minimumWithdrawal || 100, user.currency)}</span>
         </div>
@@ -235,6 +238,52 @@ export default function AdminManageUser() {
             {btn(async()=>{await api('/users/'+id+'/block','PUT');await syncUser();showMsg('Updated');}, user.isBlocked?'Unblock User':'Block User', user.isBlocked?<Unlock size={12}/>:<Lock size={12}/>, 'block')}
             {btn(async()=>{await api('/users/'+id+'/withdrawal-block','PUT');await syncUser();showMsg('Updated');}, user.withdrawalBlocked?'Allow Withdrawals':'Block Withdrawals', user.withdrawalBlocked?<CheckCircle size={12}/>:<Ban size={12}/>, 'wblock')}
             <button type="button" onClick={()=>setShowEmailModal(true)} style={{ padding:'9px', background:'transparent', border:'1.5px solid '+t.tableDivider, color:t.text, fontSize:'10px', fontWeight:'600', cursor:'pointer', borderRadius:'6px', display:'flex', alignItems:'center', justifyContent:'center', gap:'6px' }}><Mail size={12}/> Email User</button>
+          </div>
+        </S>
+
+                <S title="Quantyrex Pro Subscription" t={t}>
+          <div style={{ padding:'10px', background: (user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date()) ? 'rgba(168,85,247,0.1)' : 'rgba(255,255,255,0.03)', border: `1px solid ${(user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date()) ? '#a855f7' : t.border}`, borderRadius:'8px', marginBottom:'10px' }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'4px' }}>
+              <span style={{ fontSize:'11px', fontWeight:'700', color: (user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date()) ? '#a855f7' : t.subText }}>
+                {(user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date()) ? '👑 PRO MEMBER (ACTIVE)' : 'STANDARD MEMBER (NO PRO)'}
+              </span>
+              <span style={{ fontSize:'9px', color:t.dimText }}>
+                {user.subscription?.expiresAt ? `Expires: ${new Date(user.subscription.expiresAt).toLocaleDateString()}` : 'No active expiration'}
+              </span>
+            </div>
+            <div style={{ fontSize:'9px', color:t.subText }}>
+              Allows user to execute live trades, copy traders, stake, run bots and access full platform.
+            </div>
+          </div>
+          <div style={{ display:'flex', flexWrap:'wrap', gap:'6px' }}>
+            {btn(async () => {
+              await api('/users/' + id + '/subscription/grant', 'POST', { days: 365 });
+              await syncUser();
+              showMsg('Upgraded to Pro for 1 Year (365 days)');
+            }, 'Grant Pro (1 Year / 365d)', <Crown size={12}/>, 'grant_pro_365')}
+
+            {btn(async () => {
+              await api('/users/' + id + '/subscription/grant', 'POST', { days: 30 });
+              await syncUser();
+              showMsg('Upgraded to Pro for 30 days');
+            }, 'Grant Pro (30 Days)', <Crown size={12}/>, 'grant_pro_30')}
+
+            {user.subscription?.active && (
+              <>
+                {btn(async () => {
+                  await api('/users/' + id + '/subscription/extend', 'POST', { days: 30 });
+                  await syncUser();
+                  showMsg('Extended Pro by +30 days');
+                }, 'Extend (+30d)', <Clock size={12}/>, 'extend_pro')}
+
+                {btn(async () => {
+                  if (!window.confirm('Revoke Pro subscription from this user?')) return;
+                  await api('/users/' + id + '/subscription/revoke', 'POST');
+                  await syncUser();
+                  showMsg('Pro subscription revoked');
+                }, 'Revoke Pro', <X size={12}/>, 'revoke_pro')}
+              </>
+            )}
           </div>
         </S>
 
