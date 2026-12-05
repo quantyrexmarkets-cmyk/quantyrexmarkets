@@ -39,7 +39,7 @@ We're excited to have you join our official investor community.
 • Secure Crypto & Bank Withdrawals
 
 🚀 *Get started now:*
-[Open Platform](https://quantyrexmarkets.vercel.app)
+[Open Platform](https://www.quantyrexmarkets.trade)
 
 📌 *Read the pinned message* for full details on our plans, features, and how to get started.
 
@@ -87,7 +87,7 @@ const sendPlans = () => {
 └ Duration: 60 Days
 
 ━━━━━━━━━━━━━━━━━━━━━━
-🚀 [Start Investing Now](https://quantyrexmarkets.vercel.app/signup)
+🚀 [Start Investing Now](https://www.quantyrexmarkets.trade/signup)
   `;
   bot.sendMessage(groupId, plans, { parse_mode: 'Markdown', disable_web_page_preview: true });
   console.log('📋 Plans posted');
@@ -116,7 +116,7 @@ ${arrow(d.ripple.usd_24h_change)} *XRP:* $${d.ripple.usd.toLocaleString()} (${pc
 ${arrow(d.dogecoin.usd_24h_change)} *DOGE:* $${d.dogecoin.usd.toLocaleString()} (${pct(d.dogecoin.usd_24h_change)})
 
 ━━━━━━━━━━━━━━━━━━━━━━
-📊 [Trade Now](https://quantyrexmarkets.vercel.app/dashboard/live-trading)
+📊 [Trade Now](https://www.quantyrexmarkets.trade/dashboard/live-trading)
     `;
     bot.sendMessage(groupId, update, { parse_mode: 'Markdown', disable_web_page_preview: true });
     console.log('📈 Market update posted');
@@ -141,7 +141,7 @@ const sendNews = async () => {
       newsMsg += `[Read more](${a.url})\n\n`;
     });
 
-    newsMsg += `━━━━━━━━━━━━━━━━━━━━━━\n📊 Stay ahead with [Quantyrex Markets](https://quantyrexmarkets.vercel.app)`;
+    newsMsg += `━━━━━━━━━━━━━━━━━━━━━━\n📊 Stay ahead with [Quantyrex Markets](https://www.quantyrexmarkets.trade)`;
 
     bot.sendMessage(groupId, newsMsg, { parse_mode: 'Markdown', disable_web_page_preview: true });
     console.log('📰 News posted');
@@ -185,7 +185,7 @@ const sendAnalysis = async () => {
 💡 *Insight:* ${btc.usd_24h_change >= 0 ? 'Markets showing strength. Good time to consider adding to positions.' : 'Markets pulling back. Watch for support levels before entering.'}
 
 ━━━━━━━━━━━━━━━━━━━━━━
-📊 [View Live Charts](https://quantyrexmarkets.vercel.app/dashboard/live-trading)
+📊 [View Live Charts](https://www.quantyrexmarkets.trade/dashboard/live-trading)
     `;
     bot.sendMessage(groupId, analysis, { parse_mode: 'Markdown', disable_web_page_preview: true });
     console.log('🔍 Analysis posted');
@@ -214,7 +214,7 @@ const sendTip = () => {
 ${randomTip}
 
 ━━━━━━━━━━━━━━━━━━━━━━
-🚀 [Join Quantyrex Markets](https://quantyrexmarkets.vercel.app)
+🚀 [Join Quantyrex Markets](https://www.quantyrexmarkets.trade)
   `;
   bot.sendMessage(groupId, tipMsg, { parse_mode: 'Markdown', disable_web_page_preview: true });
   console.log('💡 Tip posted');
@@ -283,7 +283,7 @@ Quantyrex Markets is a licensed digital investment and trading platform. We comb
 
 📌 *How to Join:*
 
-1️⃣ Visit [quantyrexmarkets.vercel.app](https://quantyrexmarkets.vercel.app/signup)
+1️⃣ Visit [www.quantyrexmarkets.trade](https://www.quantyrexmarkets.trade/signup)
 2️⃣ Create your free account with email
 3️⃣ Verify your identity (KYC) for full access
 4️⃣ Fund your account using any supported method
@@ -364,8 +364,8 @@ Invite friends using your unique referral code. When they sign up and deposit, y
 
 📱 *Quick Links:*
 
-🌐 [Open Platform](https://quantyrexmarkets.vercel.app)
-📝 [Create Account](https://quantyrexmarkets.vercel.app/signup)
+🌐 [Open Platform](https://www.quantyrexmarkets.trade)
+📝 [Create Account](https://www.quantyrexmarkets.trade/signup)
 📲 [Join Community](https://t.me/QuantyrexMarkets)
 📧 support@quantyrexmarkets.com
 
@@ -420,7 +420,7 @@ Yes. We use 256-bit encryption, 2FA, and KYC verification.
 
 ━━━━━━━━━━━━━━━━━━━━━━
 
-🌐 [Visit Platform](https://quantyrexmarkets.vercel.app)
+🌐 [Visit Platform](https://www.quantyrexmarkets.trade)
 📧 support@quantyrexmarkets.com
 `;
   bot.sendMessage(msg.chat.id, helpMsg, { parse_mode: 'Markdown', disable_web_page_preview: true });

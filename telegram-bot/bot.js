@@ -11,7 +11,7 @@ if (!BOT_TOKEN) {
 
 const ADMIN_ID = 7759205941; // @QUANTYREX_SUPPORT_OFFICAL
 const SUPPORT_LINK = 'https://t.me/QUANTYREX_SUPPORT_OFFICAL';
-const WEBSITE_URL = 'https://quantyrexmarkets.vercel.app';
+const WEBSITE_URL = 'https://www.quantyrexmarkets.trade';
 const RENDER_BOT_URL = 'https://quantyrex-telegram-bot-mtpro.onrender.com';
 
 let TARGET_GROUP_ID = process.env.TARGET_GROUP_ID || '-1004302599281';
