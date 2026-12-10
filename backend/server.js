@@ -42,9 +42,6 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
 }));
 app.options('*', cors());
-
-
-);
 app.set('trust proxy', 1);
 
 app.use(helmet({ contentSecurityPolicy: false }));
