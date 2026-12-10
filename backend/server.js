@@ -44,7 +44,12 @@ app.use(cors({
 app.options('*', cors());
 app.set('trust proxy', 1);
 
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: false
+}));
 app.use(mongoSanitize());
 app.use(xss());
 app.use(express.json());
