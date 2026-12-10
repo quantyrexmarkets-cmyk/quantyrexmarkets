@@ -1,28 +1,19 @@
 import nodemailer from 'nodemailer';
-let Resend;
-try {
-  const resendModule = await import('resend');
-  Resend = resendModule.Resend;
-} catch (e) {
-  // Resend module optional
-}
+import { Resend } from 'resend';
 
-// Safely initialize Resend only if key is present
+// Safely initialize Resend ONLY if valid key exists
 let resend = null;
-if (Resend && process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim() !== '') {
+if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim() !== '') {
   try {
-    console.log('?? Initializing Resend API Client...');
     resend = new Resend(process.env.RESEND_API_KEY.trim());
-  } catch (error) {
-    console.warn('?? Could not initialize Resend client:', error.message);
+    console.log('?? Resend initialized successfully');
+  } catch (e) {
+    console.warn('?? Resend init skipped:', e.message);
     resend = null;
   }
-} else {
-  console.log('?? RESEND_API_KEY not configured. Using Zoho SMTP Nodemailer.');
 }
 
 const sendEmail = async (options) => {
-  // Try Resend if configured
   if (resend) {
     try {
       const data = await resend.emails.send({
@@ -33,11 +24,11 @@ const sendEmail = async (options) => {
       });
       return { success: true, data };
     } catch (err) {
-      console.error('Resend failed, falling back to Nodemailer:', err.message);
+      console.warn('Resend error, trying SMTP fallback:', err.message);
     }
   }
 
-  // Fallback to Nodemailer (Zoho SMTP)
+  // Fallback to Zoho SMTP
   const transporter = nodemailer.createTransport({
     host: process.env.EMAIL_HOST || 'smtp.zoho.com',
     port: parseInt(process.env.EMAIL_PORT || '465', 10),
