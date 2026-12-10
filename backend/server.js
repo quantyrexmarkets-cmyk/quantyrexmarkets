@@ -1,3 +1,4 @@
+import cors from 'cors';
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -35,12 +36,13 @@ if (!process.env.VERCEL && !process.env.VERCEL_ENV) {
 }
 
 const app = express();
+app.use(cors({ origin: true, credentials: true }));
+app.options('*', cors());
 app.set('trust proxy', 1);
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(mongoSanitize());
 app.use(xss());
-app.use(cors({
   origin: (origin, callback) => {
     if (!origin || origin.includes('vercel.app') || origin.includes('localhost') || origin.includes('quantyrexmarkets')) {
       callback(null, true);
