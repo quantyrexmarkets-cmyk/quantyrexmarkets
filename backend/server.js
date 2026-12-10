@@ -1,4 +1,3 @@
-import cors from 'cors';
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -36,8 +35,16 @@ if (!process.env.VERCEL && !process.env.VERCEL_ENV) {
 }
 
 const app = express();
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({
+  origin: true,
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
+}));
 app.options('*', cors());
+
+
+);
 app.set('trust proxy', 1);
 
 app.use(helmet({ contentSecurityPolicy: false }));
@@ -173,4 +180,3 @@ app.use('/api', require('./routes/test-email'));
 // 1780033816
 // 1780034803
 
-export default app;

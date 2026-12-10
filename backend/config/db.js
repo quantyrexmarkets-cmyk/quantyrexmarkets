@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
 let isConnected = false;
 
@@ -20,8 +20,7 @@ const connectDB = async () => {
     console.log(`? MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
     console.error(`? MongoDB Connection Error: ${error.message}`);
-    // Do NOT call process.exit(1) on serverless platforms!
   }
 };
 
-export default connectDB;
+module.exports = connectDB;

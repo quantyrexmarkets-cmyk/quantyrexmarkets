@@ -1,11 +1,5 @@
-import app from '../server.js';
-import connectDB from '../config/db.js';
+const app = require('../server');
 
-export default async function handler(req, res) {
-  try {
-    await connectDB();
-  } catch (err) {
-    console.error('DB connect in handler error:', err.message);
-  }
+module.exports = (req, res) => {
   return app(req, res);
-}
+};
