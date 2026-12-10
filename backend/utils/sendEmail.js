@@ -1,52 +1,43 @@
-import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 
-// Safely initialize Resend ONLY if valid key exists
-let resend = null;
-if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim() !== '') {
-  try {
-    resend = new Resend(process.env.RESEND_API_KEY.trim());
-    console.log('?? Resend initialized successfully');
-  } catch (e) {
-    console.warn('?? Resend init skipped:', e.message);
-    resend = null;
+const getResendClient = () => {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || apiKey.trim() === '') {
+    console.warn('?? RESEND_API_KEY is not set in environment variables.');
+    return null;
   }
-}
+  return new Resend(apiKey.trim());
+};
 
 const sendEmail = async (options) => {
-  if (resend) {
-    try {
-      const data = await resend.emails.send({
-        from: process.env.EMAIL_FROM || 'Quantyrex <support@quantyrexmarkets.trade>',
-        to: options.email,
-        subject: options.subject,
-        html: options.html || options.message,
-      });
-      return { success: true, data };
-    } catch (err) {
-      console.warn('Resend error, trying SMTP fallback:', err.message);
-    }
+  const resend = getResendClient();
+
+  if (!resend) {
+    console.error('? Cannot send email: RESEND_API_KEY is missing.');
+    return { success: false, error: 'Email service unconfigured' };
   }
 
-  // Fallback to Zoho SMTP
-  const transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || 'smtp.zoho.com',
-    port: parseInt(process.env.EMAIL_PORT || '465', 10),
-    secure: true,
-    auth: {
-      user: process.env.EMAIL_USER || 'support@quantyrexmarkets.trade',
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  });
+  const fromEmail = process.env.EMAIL_FROM || 'Quantyrex <support@quantyrexmarkets.trade>';
 
-  const mailOptions = {
-    from: `"${process.env.EMAIL_FROM_NAME || 'Quantyrex Markets'}" <${process.env.EMAIL_USER || 'support@quantyrexmarkets.trade'}>`,
-    to: options.email,
-    subject: options.subject,
-    html: options.html || options.message,
-  };
+  try {
+    const { data, error } = await resend.emails.send({
+      from: fromEmail,
+      to: Array.isArray(options.email) ? options.email : [options.email],
+      subject: options.subject,
+      html: options.html || options.message,
+    });
 
-  return await transporter.sendMail(mailOptions);
+    if (error) {
+      console.error('? Resend API Error:', error);
+      return { success: false, error };
+    }
+
+    console.log('? Email sent successfully via Resend:', data?.id);
+    return { success: true, data };
+  } catch (err) {
+    console.error('? Resend Exception:', err.message);
+    return { success: false, error: err.message };
+  }
 };
 
 export default sendEmail;
