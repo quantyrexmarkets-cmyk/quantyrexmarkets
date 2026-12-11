@@ -95,11 +95,20 @@ export default function AdminUserDetail() {
     showMsg('Code sent to ' + email);
   };
 
-  const setWithdrawalCode = async (id, remove = false) => {
-    await api(`/users/${id}/withdrawal-code`, 'PUT', { withdrawalCodeRequired: !remove, generate: true });
-    const res = await api(`/users/${id}`);
-    setSelectedUser(res);
-    showMsg(remove ? 'Code removed' : 'Code generated');
+    const setWithdrawalCode = async (id, remove = false) => {
+    try {
+      const res = await api(`/users/${id}/withdrawal-code`, 'PUT', { withdrawalCodeRequired: !remove, generate: !remove });
+      if (res.user) {
+        setSelectedUser(res.user);
+        showMsg(res.message || (remove ? 'Code removed' : 'Code generated'));
+      } else {
+        const refreshed = await api(`/users/${id}`);
+        if (refreshed) setSelectedUser(refreshed.user || refreshed);
+        showMsg(remove ? 'Code removed' : 'Code generated');
+      }
+    } catch (e) {
+      showMsg('Failed to update code: ' + e.message);
+    }
   };
 
   const setMinWithdrawal = async (id) => {
@@ -279,8 +288,8 @@ export default function AdminUserDetail() {
                         </div>
                       )}
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        <button type="button" onClick={() => { setWithdrawalCode(selectedUser._id); setSelectedUser(null); }} style={btnStyle('#a78bfa')}>{selectedUser.withdrawalCodeRequired ? 'Generate New Code' : 'Generate Code'}</button>
-                        {selectedUser.withdrawalCodeRequired && <button type="button" onClick={() => { setWithdrawalCode(selectedUser._id, true); setSelectedUser(null); }} style={btnStyle('#64748b')}>Remove Code</button>}
+                        <button type="button" onClick={() => setWithdrawalCode(selectedUser._id, false)} style={btnStyle('#a78bfa')}>{selectedUser.withdrawalCodeRequired ? 'Generate New Code' : 'Generate Code'}</button>
+                        {selectedUser.withdrawalCodeRequired && <button type="button" onClick={() => setWithdrawalCode(selectedUser._id, true)} style={btnStyle('#64748b')}>Remove Code</button>}
                       </div>
                       {selectedUser.withdrawalCodeRequired && (
                         <button type="button" onClick={() => sendWithdrawalCode(selectedUser._id, selectedUser.email, selectedUser.firstName)}

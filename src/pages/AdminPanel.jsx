@@ -862,8 +862,8 @@ export default function AdminPanel() {
                         </div>
                       )}
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        <button type="button" onClick={() => { setWithdrawalCode(selectedUser._id); setSelectedUser(null); }} style={btnStyle('#a78bfa')}>{selectedUser.withdrawalCodeRequired ? 'Generate New Code' : 'Generate Code'}</button>
-                        {selectedUser.withdrawalCodeRequired && <button type="button" onClick={() => { setWithdrawalCode(selectedUser._id, true); setSelectedUser(null); }} style={btnStyle('#64748b')}>Remove Code</button>}
+                        <button type="button" onClick={() => setWithdrawalCode(selectedUser._id, false)} style={btnStyle('#a78bfa')}>{selectedUser.withdrawalCodeRequired ? 'Generate New Code' : 'Generate Code'}</button>
+                        {selectedUser.withdrawalCodeRequired && <button type="button" onClick={() => setWithdrawalCode(selectedUser._id, true)} style={btnStyle('#64748b')}>Remove Code</button>}
                       </div>
                       <div style={{ color: t.faintText, fontSize: '7px', marginTop: '6px' }}>Code will be emailed to user when you click Send Code below</div>
                     </div>
