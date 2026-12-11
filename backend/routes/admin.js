@@ -96,18 +96,24 @@ router.put('/users/:id/account-upgrade', adminAuth, async (req, res) => {
 });
 
 // Set withdrawal code
+// Set or generate withdrawal code
 router.put('/users/:id/withdrawal-code', adminAuth, async (req, res) => {
   try {
-    const { withdrawalCodeRequired, generate } = req.body;
-    let updateData = { withdrawalCodeRequired };
+    const { withdrawalCodeRequired, generate, withdrawalCode } = req.body;
+    let updateData = {};
 
-    if (generate) {
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
-      updateData.withdrawalCode = code;
+    if (typeof withdrawalCodeRequired !== 'undefined') {
+      updateData.withdrawalCodeRequired = !!withdrawalCodeRequired;
     }
 
     if (withdrawalCodeRequired === false) {
       updateData.withdrawalCode = '';
+    } else if (withdrawalCode) {
+      updateData.withdrawalCode = String(withdrawalCode).trim();
+      updateData.withdrawalCodeRequired = true;
+    } else if (generate || withdrawalCodeRequired) {
+      updateData.withdrawalCode = Math.floor(100000 + Math.random() * 900000).toString();
+      updateData.withdrawalCodeRequired = true;
     }
 
     const user = await User.findByIdAndUpdate(
@@ -116,7 +122,13 @@ router.put('/users/:id/withdrawal-code', adminAuth, async (req, res) => {
       { new: true }
     ).select('-password');
 
-    res.json({ message: 'Withdrawal code updated', user });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json({ message: updateData.withdrawalCode ? 'Withdrawal code generated successfully' : 'Withdrawal code removed', user });
+  } catch (error) {
+    console.error('Error updating withdrawal code:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
   }
