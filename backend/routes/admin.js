@@ -129,10 +129,6 @@ router.put('/users/:id/withdrawal-code', adminAuth, async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 });
-  } catch (err) {
-    res.status(500).json({ message: 'Server error' });
-  }
-});
 
 // Set user plan
 router.put('/users/:id/plan', adminAuth, async (req, res) => {
