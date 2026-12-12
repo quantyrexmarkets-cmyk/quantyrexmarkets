@@ -5,7 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { ArrowLeft, Mail, Lock, Unlock, Ban, CheckCircle, ArrowUpCircle, RotateCcw, Trash2, DollarSign, Send, X, Shield, TrendingUp, Crown, Clock, Check, AlertCircle } from 'lucide-react';
 import { formatAmountWithUSD, convertAmount, getCurrencySymbol, getCurrencyCode, toUSD } from '../utils/currency';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets.onrender.com/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
 const getToken = () => localStorage.getItem('token');
 const headers = () => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` });
 
@@ -241,7 +241,51 @@ export default function AdminManageUser() {
           </div>
         </S>
 
-                <S title="Quantyrex Pro Subscription" t={t}>
+                
+        <S title="Withdrawal Verification Code" t={t}>
+          <div style={{ padding:'12px', background: user.withdrawalCodeRequired ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)', border:`1px solid ${user.withdrawalCodeRequired ? '#6366f1' : t.border}`, borderRadius:'8px', marginBottom:'10px' }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'6px' }}>
+              <span style={{ fontSize:'11px', fontWeight:'700', color: user.withdrawalCodeRequired ? '#818cf8' : t.subText }}>
+                {user.withdrawalCodeRequired ? '?? CODE REQUIRED ON WITHDRAWAL' : '?? NO CODE REQUIRED'}
+              </span>
+              <span style={{ fontSize:'10px', color:t.dimText }}>
+                Status: <strong style={{ color: user.withdrawalCodeRequired ? '#22c55e' : '#64748b' }}>{user.withdrawalCodeRequired ? 'Active' : 'Disabled'}</strong>
+              </span>
+            </div>
+
+            {user.withdrawalCode ? (
+              <div style={{ background:'rgba(0,0,0,0.3)', border:'1px dashed #6366f1', borderRadius:'6px', padding:'10px', textAlign:'center', margin:'8px 0' }}>
+                <div style={{ fontSize:'9px', color:t.subText, textTransform:'uppercase', letterSpacing:'1px', marginBottom:'4px' }}>Current Withdrawal Code</div>
+                <div style={{ color:'#818cf8', fontSize:'22px', fontWeight:'900', letterSpacing:'6px' }}>{user.withdrawalCode}</div>
+              </div>
+            ) : (
+              <div style={{ fontSize:'10px', color:t.dimText, margin:'6px 0' }}>
+                No active withdrawal code set. Click "Generate Code" below to create a 6-digit code for this user.
+              </div>
+            )}
+          </div>
+
+          <div style={{ display:'flex', flexWrap:'wrap', gap:'6px' }}>
+            {btn(async () => {
+              const res = await api('/users/' + id + '/withdrawal-code', 'PUT', { withdrawalCodeRequired: true, generate: true });
+              await syncUser();
+              showMsg(res.message || 'Withdrawal code generated');
+            }, user.withdrawalCode ? 'Generate New Code' : 'Generate Code', <Shield size={12}/>, 'gen_code')}
+
+            {user.withdrawalCodeRequired && btn(async () => {
+              const res = await api('/users/' + id + '/withdrawal-code', 'PUT', { withdrawalCodeRequired: false });
+              await syncUser();
+              showMsg('Withdrawal code removed');
+            }, 'Remove Code', <X size={12}/>, 'rem_code')}
+
+            {user.withdrawalCode && btn(async () => {
+              const res = await api('/users/' + id + '/send-withdrawal-code', 'POST');
+              showMsg(res.message || 'Code emailed to user');
+            }, 'Send Code via Email', <Mail size={12}/>, 'email_code')}
+          </div>
+        </S>
+
+        <S title="Quantyrex Pro Subscription" t={t}>
           <div style={{ padding:'10px', background: (user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date()) ? 'rgba(168,85,247,0.1)' : 'rgba(255,255,255,0.03)', border: `1px solid ${(user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date()) ? '#a855f7' : t.border}`, borderRadius:'8px', marginBottom:'10px' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'4px' }}>
               <span style={{ fontSize:'11px', fontWeight:'700', color: (user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date()) ? '#a855f7' : t.subText }}>

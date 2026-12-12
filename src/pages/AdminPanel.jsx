@@ -12,7 +12,7 @@ import { Eye, Mail, Lock, Unlock, Ban, TrendingUp, TrendingDown, Trash2, Send, X
 import { installer, subscribeToPush } from '../utils/pwa';
 import { formatAmountWithUSD } from '../utils/currency';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets.onrender.com/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
 const getToken = () => localStorage.getItem('token');
 const headers = () => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` });
 
@@ -120,7 +120,7 @@ export default function AdminPanel() {
   const [adminSending, setAdminSending] = useState(false);
   // Poll contacts in background for notifications
   useEffect(() => {
-    const fetchChats = () => fetch('https://quantyrexmarkets.onrender.com/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => {
+    const fetchChats = () => fetch('https://quantyrexmarkets-backend.vercel.app/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => {
       setContacts(Array.isArray(d) ? d : []);
       // Update selected chat messages if open
       if (selectedChat) {
@@ -219,7 +219,7 @@ export default function AdminPanel() {
     if (tab === 'kyc') api('/kyc').then(d => setKyc(Array.isArray(d) ? d : []));
     if (tab === 'trades') api('/trades').then(setTrades);
     if (tab === 'contacts') {
-      const fetchChats = () => fetch('https://quantyrexmarkets.onrender.com/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => setContacts(Array.isArray(d) ? d : []));
+      const fetchChats = () => fetch('https://quantyrexmarkets-backend.vercel.app/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => setContacts(Array.isArray(d) ? d : []));
       fetchChats();
       const interval = setInterval(fetchChats, 3000);
       return () => clearInterval(interval);
@@ -1368,7 +1368,7 @@ export default function AdminPanel() {
                 <div key={i} onClick={async () => {
                   setSelectedChat(c);
                   setChatFullscreen(true);
-                  await fetch(`https://quantyrexmarkets.onrender.com/api/chat/read/${c._id}`, {
+                  await fetch(`https://quantyrexmarkets-backend.vercel.app/api/chat/read/${c._id}`, {
                     method: 'PATCH',
                     headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
                   });
@@ -1400,15 +1400,15 @@ export default function AdminPanel() {
 
                   {selectedChat.status === 'open' && (
                           <button type="button" onClick={async () => {
-                            await fetch(`https://quantyrexmarkets.onrender.com/api/chat/resolve/${selectedChat._id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-                            fetch('https://quantyrexmarkets.onrender.com/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => setContacts(Array.isArray(d) ? d : []));
+                            await fetch(`https://quantyrexmarkets-backend.vercel.app/api/chat/resolve/${selectedChat._id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+                            fetch('https://quantyrexmarkets-backend.vercel.app/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => setContacts(Array.isArray(d) ? d : []));
                             setSelectedChat(prev => ({ ...prev, status: 'resolved' }));
                           }} style={{ background: '#22c55e', border: 'none', color: 'white', fontSize: '7px', padding: '4px 10px', cursor: 'pointer', borderRadius: '3px' }}>Mark Resolved</button>
                         )}
                         <button type="button" onClick={async () => {
                           if (!window.confirm('Delete this conversation?')) return;
-                          await fetch(`https://quantyrexmarkets.onrender.com/api/chat/delete/${selectedChat._id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-                          fetch('https://quantyrexmarkets.onrender.com/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => setContacts(Array.isArray(d) ? d : []));
+                          await fetch(`https://quantyrexmarkets-backend.vercel.app/api/chat/delete/${selectedChat._id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+                          fetch('https://quantyrexmarkets-backend.vercel.app/api/chat/all', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }).then(r => r.json()).then(d => setContacts(Array.isArray(d) ? d : []));
                           setSelectedChat(null);
                         }} style={{ background: '#ef4444', border: 'none', color: 'white', fontSize: '7px', padding: '4px 10px', cursor: 'pointer', borderRadius: '3px' }}><Trash2 size={12}/> Delete</button>
                       </div>
@@ -1537,7 +1537,7 @@ export default function AdminPanel() {
                         const fd = new FormData();
                         fd.append('image', file);
                         try {
-                          const res = await fetch(`https://quantyrexmarkets.onrender.com/api/chat/reply-image/${selectedChat._id}`, { method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }, body: fd });
+                          const res = await fetch(`https://quantyrexmarkets-backend.vercel.app/api/chat/reply-image/${selectedChat._id}`, { method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }, body: fd });
                           const data = await res.json();
                           setSelectedChat(data);
                         } catch(e) {}
@@ -1553,7 +1553,7 @@ export default function AdminPanel() {
                         onKeyDown={async e => {
                           if (e.key === 'Enter' && adminReply?.trim()) {
                             setAdminSending(true);
-                            const res = await fetch(`https://quantyrexmarkets.onrender.com/api/chat/reply/${selectedChat._id}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` }, body: JSON.stringify({ text: adminReply }) });
+                            const res = await fetch(`https://quantyrexmarkets-backend.vercel.app/api/chat/reply/${selectedChat._id}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` }, body: JSON.stringify({ text: adminReply }) });
                             const data = await res.json();
                             setSelectedChat(data);
                             setAdminReply('');
@@ -1567,7 +1567,7 @@ export default function AdminPanel() {
                         if (!adminReply?.trim() || adminSending) return;
                         setAdminSending(true);
                         try {
-                          const res = await fetch(`https://quantyrexmarkets.onrender.com/api/chat/reply/${selectedChat._id}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` }, body: JSON.stringify({ text: adminReply }) });
+                          const res = await fetch(`https://quantyrexmarkets-backend.vercel.app/api/chat/reply/${selectedChat._id}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` }, body: JSON.stringify({ text: adminReply }) });
                           const data = await res.json();
                           setSelectedChat(data);
                           setAdminReply('');
