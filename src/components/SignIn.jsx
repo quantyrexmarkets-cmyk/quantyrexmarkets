@@ -41,26 +41,34 @@ const SignIn = () => {
     if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
     setLoading(true);
     try {
-      const res = await loginUser({ email: form.username, password: form.password });
-      
-      if (res.token) {
-        localStorage.setItem('token', res.token);
-        login(res.token, res.user);
+      const email = form.username.trim().toLowerCase();
+      const password = form.password;
+      const res = await loginUser({ email, password });
+      const data = res.data || res;
+
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+        login(data.token, data.user);
         setSuccess(true);
         setTimeout(() => {
           setSuccess(false);
           window.location.replace('/dashboard');
-        }, 1500);
-      } else if (res.twoFactorRequired) {
-        setOtpEmail(res.email);
+        }, 1200);
+      } else if (data.twoFactorRequired) {
+        setOtpEmail(data.email || email);
         setShowOTP(true);
-      } else if (res.emailNotVerified) {
-        navigate('/check-email', { state: { email: form.username, name: '' } });
+      } else if (data.emailNotVerified) {
+        navigate('/check-email', { state: { email, name: '' } });
       } else {
-        setErrors({ username: res.message || 'Invalid credentials' });
+        setErrors({ username: data.message || 'Invalid email or password' });
       }
     } catch (err) {
-      setErrors({ username: err.message || 'Server error. Please try again.' });
+      const serverMessage = err.response?.data?.message || err.message || 'Server error. Please try again.';
+      if (err.response?.data?.emailNotVerified) {
+        navigate('/check-email', { state: { email: form.username.trim().toLowerCase(), name: '' } });
+      } else {
+        setErrors({ username: serverMessage });
+      }
     } finally {
       setLoading(false);
     }
