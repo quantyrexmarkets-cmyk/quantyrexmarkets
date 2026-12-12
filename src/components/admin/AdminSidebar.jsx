@@ -1,70 +1,139 @@
-import React from 'react';
+﻿import React from 'react';
 import { 
-  LayoutDashboard, Users, ArrowDownToLine, ArrowUpFromLine, 
-  TrendingUp, FileCheck, CreditCard, Mail, Shield, RefreshCw 
+  LayoutDashboard, 
+  Users, 
+  ArrowDownLeft, 
+  ArrowUpRight, 
+  TrendingUp, 
+  ShieldCheck, 
+  Receipt, 
+  Mail, 
+  Shield, 
+  X, 
+  ChevronRight
 } from 'lucide-react';
 
-export default function AdminSidebar({ activeTab, setActiveTab, counts = {}, onSync, onExit, loading }) {
-  const menu = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16}/> },
-    { id: 'users', label: 'User Directory', icon: <Users size={16}/>, badge: counts.users },
-    { id: 'deposits', label: 'Deposits', icon: <ArrowDownToLine size={16}/>, count: counts.deposits, color: '#10B981' },
-    { id: 'withdrawals', label: 'Withdrawals', icon: <ArrowUpFromLine size={16}/>, count: counts.withdrawals, color: '#EF4444' },
-    { id: 'trades', label: 'Trades & Bots', icon: <TrendingUp size={16}/> },
-    { id: 'kyc', label: 'KYC Reviews', icon: <FileCheck size={16}/>, count: counts.kyc, color: '#F59E0B' },
-    { id: 'fees', label: 'Fee Center', icon: <CreditCard size={16}/> },
-    { id: 'email', label: 'Email Broadcast', icon: <Mail size={16}/> }
+export default function AdminSidebar({ 
+  activeTab, 
+  setActiveTab, 
+  stats = {}, 
+  mobileOpen, 
+  setMobileOpen 
+}) {
+  const navItems = [
+    { id: 'overview', label: 'Executive Dashboard', icon: LayoutDashboard },
+    { id: 'users', label: 'User Directory', icon: Users, badge: stats.totalUsers || 0 },
+    { id: 'deposits', label: 'Deposit Requests', icon: ArrowDownLeft, badge: stats.pendingDeposits || 0, badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
+    { id: 'withdrawals', label: 'Withdrawal Approvals', icon: ArrowUpRight, badge: stats.pendingWithdrawals || 0, badgeColor: 'bg-rose-500/20 text-rose-400 border-rose-500/30' },
+    { id: 'trades', label: 'Live Trades & Bots', icon: TrendingUp },
+    { id: 'kyc', label: 'KYC Verification', icon: ShieldCheck, badge: stats.pendingKyc || 0, badgeColor: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
+    { id: 'fees', label: 'Fee Center', icon: Receipt },
+    { id: 'broadcast', label: 'Email Broadcast', icon: Mail },
   ];
 
-  return (
-    <aside style={{ width: '250px', background: '#0B0F19', borderRight: '1px solid #1E293B', display: 'flex', flexDirection: 'column', height: '100vh', position: 'sticky', top: 0, zIndex: 100 }}>
-      <div style={{ padding: '22px 18px', borderBottom: '1px solid #1E293B', display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: 'linear-gradient(135deg, #6366F1, #8B5CF6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Shield size={18} color="#FFF"/>
+  const handleNavClick = (id) => {
+    setActiveTab(id);
+    if (setMobileOpen) setMobileOpen(false);
+  };
+
+  const NavContent = () => (
+    <div className="flex flex-col h-full bg-[#0B0E14] text-slate-100">
+      {/* Brand Header */}
+      <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 ring-1 ring-white/20">
+            <Shield className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-extrabold text-base tracking-tight text-white">QUANTYREX</span>
+              <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-400 rounded border border-indigo-500/30">HQ</span>
+            </div>
+            <p className="text-[11px] font-medium text-slate-400 tracking-wider uppercase">Master Control Center</p>
+          </div>
         </div>
-        <div>
-          <div style={{ fontSize: '13px', fontWeight: '800', letterSpacing: '0.05em', color: '#FFF' }}>QUANTYREX</div>
-          <div style={{ fontSize: '9px', color: '#818CF8', fontWeight: '700', letterSpacing: '0.1em' }}>MASTER CONTROL</div>
-        </div>
+
+        {setMobileOpen && (
+          <button 
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
-      <nav style={{ padding: '14px 10px', flex: 1, display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto' }}>
-        {menu.map(item => {
-          const active = activeTab === item.id;
+      {/* Navigation Links */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+        <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          Navigation Modules
+        </div>
+
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '9px 12px', borderRadius: '7px', border: 'none', cursor: 'pointer',
-                background: active ? 'rgba(99, 102, 241, 0.16)' : 'transparent',
-                color: active ? '#818CF8' : '#94A3B8',
-                fontWeight: active ? '700' : '500', fontSize: '12px'
-              }}
+              onClick={() => handleNavClick(item.id)}
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-all duration-200 group ${
+                isActive
+                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/30'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+              }`}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                {item.icon} {item.label}
+              <div className="flex items-center gap-3">
+                <Icon className={`w-4 h-4 transition-transform group-hover:scale-110 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-400'}`} />
+                <span className="tracking-tight">{item.label}</span>
               </div>
-              {item.count > 0 && (
-                <span style={{ background: item.color, color: '#FFF', fontSize: '9px', padding: '2px 6px', borderRadius: '10px', fontWeight: '800' }}>
-                  {item.count}
+              
+              {item.badge !== undefined && item.badge > 0 ? (
+                <span className={`px-2 py-0.5 text-xs font-bold rounded-full border ${item.badgeColor || 'bg-slate-800 text-slate-300 border-slate-700'}`}>
+                  {item.badge}
                 </span>
+              ) : (
+                isActive && <ChevronRight className="w-3.5 h-3.5 text-white/70" />
               )}
-              {item.badge && <span style={{ color: '#475569', fontSize: '10px', fontWeight: '600' }}>{item.badge}</span>}
             </button>
           );
         })}
-      </nav>
-
-      <div style={{ padding: '14px', borderTop: '1px solid #1E293B', display: 'flex', gap: '6px' }}>
-        <button onClick={onSync} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px', background: '#1E293B', color: '#CBD5E1', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: '600', cursor: 'pointer' }}>
-          <RefreshCw size={12} className={loading ? 'animate-spin' : ''}/> Sync
-        </button>
-        <button onClick={onExit} style={{ padding: '8px 12px', background: 'transparent', color: '#94A3B8', border: '1px solid #1E293B', borderRadius: '6px', fontSize: '11px', fontWeight: '600', cursor: 'pointer' }}>
-          Exit
-        </button>
       </div>
-    </aside>
+
+      {/* Footer Status */}
+      <div className="p-4 border-t border-slate-800/80 bg-slate-950/40">
+        <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div className="flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse ring-4 ring-emerald-500/20" />
+            <div>
+              <p className="text-xs font-semibold text-slate-200">Mainnet Live</p>
+              <p className="text-[10px] text-slate-500">Resend & MongoDB OK</p>
+            </div>
+          </div>
+          <span className="text-[10px] font-mono text-slate-400 bg-slate-800 px-2 py-1 rounded">v2.4.0</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Persistent Sidebar */}
+      <aside className="hidden lg:flex w-72 flex-col fixed inset-y-0 left-0 bg-[#0B0E14] border-r border-slate-800/80 z-30 shadow-2xl">
+        <NavContent />
+      </aside>
+
+      {/* Mobile Slide-in Drawer */}
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div 
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
+            onClick={() => setMobileOpen(false)}
+          />
+          <div className="relative w-4/5 max-w-xs flex-1 flex flex-col bg-[#0B0E14] border-r border-slate-800 shadow-2xl z-10 animate-in slide-in-from-left duration-300">
+            <NavContent />
+          </div>
+        </div>
+      )}
+    </>
   );
 }

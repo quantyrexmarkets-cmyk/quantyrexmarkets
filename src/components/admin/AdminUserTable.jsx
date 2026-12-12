@@ -1,116 +1,178 @@
-import React from 'react';
-import { Search, ChevronRight, Crown } from 'lucide-react';
+﻿import React, { useState } from 'react';
+import { 
+  Search, 
+  Crown, 
+  ShieldCheck, 
+  ShieldAlert, 
+  SlidersHorizontal,
+  Mail,
+  Lock,
+  ArrowUpRight,
+  MoreVertical,
+  CheckCircle2,
+  XCircle,
+  ExternalLink
+} from 'lucide-react';
 
-export default function AdminUserTable({ users = [], userSearch, setUserSearch, userFilter, setUserFilter, formatMoney, onSelectUser }) {
-  const filteredUsers = users.filter(u => {
-    const term = (userSearch || '').toLowerCase();
-    const match =
-      (u.firstName || '').toLowerCase().includes(term) ||
-      (u.lastName || '').toLowerCase().includes(term) ||
-      (u.email || '').toLowerCase().includes(term) ||
-      (u._id || '').toLowerCase().includes(term);
+export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) {
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all'); // all, pro, blocked, kyc
 
-    if (!match) return false;
-    if (userFilter === 'pro') return u.subscription?.active && new Date(u.subscription?.expiresAt) > new Date();
-    if (userFilter === 'blocked') return u.isBlocked || u.withdrawalBlocked;
-    if (userFilter === 'kyc_pending') return u.kycStatus === 'pending';
+  const formatCurrency = (val) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(Number(val) || 0);
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const q = search.toLowerCase();
+    const matchSearch = 
+      (u.name && u.name.toLowerCase().includes(q)) ||
+      (u.email && u.email.toLowerCase().includes(q)) ||
+      (u._id && u._id.toLowerCase().includes(q));
+
+    if (!matchSearch) return false;
+
+    if (filter === 'pro') return u.isPro || u.subscription?.active;
+    if (filter === 'blocked') return u.isBlocked;
+    if (filter === 'kyc') return u.kycStatus === 'submitted' || u.kycStatus === 'pending';
+
     return true;
   });
 
   return (
-    <div>
-      {/* Search Bar & Filter Buttons */}
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '18px', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
-          <Search size={14} color="#64748B" style={{ position: 'absolute', left: '12px', top: '12px' }}/>
+    <div className="space-y-4">
+      {/* Search & Filter Header */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            value={userSearch}
-            onChange={e => setUserSearch(e.target.value)}
-            placeholder="Search by name, email, or user ID..."
-            style={{ width: '100%', background: '#0F172A', border: '1px solid #1E293B', borderRadius: '7px', padding: '9px 12px 9px 34px', color: '#FFF', fontSize: '12px', outline: 'none' }}
+            type="text"
+            placeholder="Search trader by name, email, or account ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
           />
         </div>
-        <div style={{ display: 'flex', gap: '5px' }}>
+
+        {/* Filter Badges */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {[
-            { id: 'all', label: 'All Users' },
-            { id: 'pro', label: '?? Pro Only' },
-            { id: 'blocked', label: '? Blocked' },
-            { id: 'kyc_pending', label: '?? KYC Pending' }
-          ].map(f => (
+            { id: 'all', label: `All (${users.length})` },
+            { id: 'pro', label: 'Pro Traders' },
+            { id: 'kyc', label: 'Pending KYC' },
+            { id: 'blocked', label: 'Frozen' }
+          ].map((pill) => (
             <button
-              key={f.id}
-              onClick={() => setUserFilter(f.id)}
-              style={{
-                padding: '8px 12px', borderRadius: '7px', fontSize: '11px', fontWeight: '600', cursor: 'pointer',
-                background: userFilter === f.id ? '#6366F1' : '#0F172A',
-                color: userFilter === f.id ? '#FFF' : '#94A3B8',
-                border: '1px solid #1E293B'
-              }}
+              key={pill.id}
+              onClick={() => setFilter(pill.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                filter === pill.id
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+                  : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
+              }`}
             >
-              {f.label}
+              {pill.label}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Users Table */}
-      <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '10px', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px' }}>
-          <thead>
-            <tr style={{ background: '#111827', color: '#64748B', borderBottom: '1px solid #1E293B', fontSize: '10px', textTransform: 'uppercase' }}>
-              <th style={{ padding: '12px 14px' }}>Trader</th>
-              <th style={{ padding: '12px 14px' }}>Membership</th>
-              <th style={{ padding: '12px 14px' }}>Balance</th>
-              <th style={{ padding: '12px 14px' }}>Total Deposits</th>
-              <th style={{ padding: '12px 14px' }}>Total Profit</th>
-              <th style={{ padding: '12px 14px' }}>Withdrawal Code</th>
-              <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredUsers.length === 0 ? (
-              <tr><td colSpan="7" style={{ padding: '20px', textAlign: 'center', color: '#64748B' }}>No users match search criteria.</td></tr>
-            ) : (
-              filteredUsers.map(u => (
-                <tr key={u._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
-                  <td style={{ padding: '12px 14px' }}>
-                    <div style={{ fontWeight: '700', color: '#F1F5F9' }}>{u.firstName} {u.lastName}</div>
-                    <div style={{ fontSize: '10px', color: '#64748B' }}>{u.email}</div>
-                    {u.isBlocked && <span style={{ color: '#EF4444', fontSize: '9px', fontWeight: '800' }}>[BLOCKED] </span>}
-                    {u.withdrawalBlocked && <span style={{ color: '#F59E0B', fontSize: '9px', fontWeight: '800' }}>[W-BLOCKED]</span>}
-                  </td>
-                  <td style={{ padding: '12px 14px' }}>
-                    {u.subscription?.active && new Date(u.subscription?.expiresAt) > new Date() ? (
-                      <span style={{ background: 'rgba(168, 85, 247, 0.15)', color: '#C084FC', border: '1px solid #A855F7', padding: '2px 7px', borderRadius: '10px', fontSize: '9px', fontWeight: '800' }}>?? PRO</span>
-                    ) : (
-                      <span style={{ color: '#64748B', fontSize: '10px' }}>Standard</span>
-                    )}
-                  </td>
-                  <td style={{ padding: '12px 14px' }}>{formatMoney(u.balance, u.currency)}</td>
-                  <td style={{ padding: '12px 14px' }}>{formatMoney(u.totalDeposits, u.currency)}</td>
-                  <td style={{ padding: '12px 14px' }}>{formatMoney(u.totalProfit, u.currency)}</td>
-                  <td style={{ padding: '12px 14px' }}>
-                    {u.withdrawalCode ? (
-                      <span style={{ color: '#818CF8', fontWeight: '800', letterSpacing: '2px', background: 'rgba(99,102,241,0.12)', padding: '2px 6px', borderRadius: '4px' }}>
-                        {u.withdrawalCode}
-                      </span>
-                    ) : (
-                      <span style={{ color: '#475569', fontSize: '11px' }}>None</span>
-                    )}
-                  </td>
-                  <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                    <button
-                      onClick={() => onSelectUser(u)}
-                      style={{ padding: '6px 12px', background: '#6366F1', color: '#FFF', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                    >
-                      Manage <ChevronRight size={12}/>
-                    </button>
-                  </td>
+      {/* Directory Table */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+        {filteredUsers.length === 0 ? (
+          <div className="text-center py-16 px-4">
+            <p className="text-sm font-semibold text-slate-300">No traders match your query.</p>
+            <p className="text-xs text-slate-500 mt-1">Try resetting your search query or filter pills.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[720px]">
+              <thead className="bg-slate-950/60 border-b border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr>
+                  <th className="py-3.5 px-4">Trader Name & Email</th>
+                  <th className="py-3.5 px-4 text-right">Balance</th>
+                  <th className="py-3.5 px-4 text-right">Net Deposits</th>
+                  <th className="py-3.5 px-4 text-right">Profits</th>
+                  <th className="py-3.5 px-4 text-center">KYC & Tier</th>
+                  <th className="py-3.5 px-4 text-center">Withdrawal Code</th>
+                  <th className="py-3.5 px-4 text-right">Control</th>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {filteredUsers.map((u) => (
+                  <tr key={u._id} className="hover:bg-slate-800/30 transition">
+                    <td className="py-3.5 px-4">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-bold text-white text-xs">
+                          {(u.name || u.email || 'U').charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="font-bold text-white flex items-center gap-1.5">
+                            {u.name || 'Anonymous User'}
+                            {u.isPro && <Crown className="w-3.5 h-3.5 text-amber-400" />}
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono">{u.email}</div>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 text-right font-mono font-bold text-white">
+                      {formatCurrency(u.balance)}
+                    </td>
+
+                    <td className="py-3.5 px-4 text-right font-mono text-emerald-400 font-semibold">
+                      {formatCurrency(u.totalDeposits)}
+                    </td>
+
+                    <td className="py-3.5 px-4 text-right font-mono text-indigo-400 font-semibold">
+                      {formatCurrency(u.profit)}
+                    </td>
+
+                    <td className="py-3.5 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          u.kycStatus === 'verified' || u.isKycVerified
+                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                        }`}>
+                          {u.kycStatus === 'verified' || u.isKycVerified ? 'Verified' : 'Unverified'}
+                        </span>
+                        {u.isPro && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                            PRO
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 text-center font-mono">
+                      {u.withdrawalCodeRequired ? (
+                        <span className="px-2.5 py-1 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold text-xs tracking-widest">
+                          {u.withdrawalCode || 'LOCKED'}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 text-[11px]">None (Open)</span>
+                      )}
+                    </td>
+
+                    <td className="py-3.5 px-4 text-right">
+                      <button
+                        onClick={() => onSelectUser(u)}
+                        className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-indigo-600/25 active:scale-95"
+                      >
+                        Manage Trader
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

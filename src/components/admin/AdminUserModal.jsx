@@ -1,328 +1,551 @@
-import React, { useState, useRef } from 'react';
-import { Shield, Crown, Mail, DollarSign, X, Check, Lock, Unlock, ArrowUpCircle } from 'lucide-react';
-import { toUSD, convertAmount } from '../../utils/currency';
+﻿import React, { useState } from 'react';
+import { 
+  X, 
+  Wallet, 
+  TrendingUp, 
+  KeyRound, 
+  Crown, 
+  Receipt, 
+  ShieldAlert, 
+  Mail, 
+  Send, 
+  RotateCcw, 
+  Trash2, 
+  Plus, 
+  CheckCircle2, 
+  AlertCircle,
+  RefreshCw
+} from 'lucide-react';
+import api from '../../services/api';
 
-export default function AdminUserModal({ user, onClose, api, syncUser, showToast, formatMoney }) {
-  const [subTab, setSubTab] = useState('balances');
+export default function AdminUserModal({ user, onClose, onUserUpdated }) {
+  const [activeTab, setActiveTab] = useState('finances');
+  const [loading, setLoading] = useState(false);
+  const [notification, setNotification] = useState(null);
 
-  const depositAmtRef = useRef(null);
-  const depositNoteRef = useRef(null);
-  const profitAmtRef = useRef(null);
-  const balanceEditRef = useRef(null);
-  const minWRef = useRef(null);
-  const msgTextRef = useRef(null);
-  const feeTypeRef = useRef('processing');
-  const feeLabelRef = useRef(null);
-  const feeAmtRef = useRef(null);
-  const feeDescRef = useRef(null);
+  // Financial inputs
+  const [depositAmount, setDepositAmount] = useState('');
+  const [profitAmount, setProfitAmount] = useState('');
+  const [overwriteDeposits, setOverwriteDeposits] = useState('');
 
-  if (!user) return null;
+  // Fee inputs
+  const [feeType, setFeeType] = useState('Withdrawal Processing');
+  const [feeAmount, setFeeAmount] = useState('');
+  const [feeDesc, setFeeDesc] = useState('');
+
+  const showToast = (message, type = 'success') => {
+    setNotification({ message, type });
+    setTimeout(() => setNotification(null), 4000);
+  };
+
+  const handleAddDeposit = async () => {
+    if (!depositAmount || isNaN(depositAmount) || Number(depositAmount) <= 0) {
+      showToast('Please enter a valid deposit amount', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.post(`/admin/users/${user._id}/add-deposit`, {
+        amount: Number(depositAmount)
+      });
+      showToast(`Successfully recorded €${Number(depositAmount).toLocaleString()} deposit`);
+      setDepositAmount('');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to record deposit', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSetTotalDeposits = async (overrideValue = null) => {
+    const targetVal = overrideValue !== null ? overrideValue : Number(overwriteDeposits);
+    if (isNaN(targetVal) || targetVal < 0) {
+      showToast('Please enter a valid amount', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.put(`/admin/users/${user._id}/total-deposits`, {
+        totalDeposits: targetVal
+      });
+      showToast(targetVal === 0 ? 'Total deposits reset to €0.00' : `Deposits set to €${targetVal.toLocaleString()}`);
+      setOverwriteDeposits('');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to update total deposits', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleInjectProfit = async () => {
+    if (!profitAmount || isNaN(profitAmount)) {
+      showToast('Please enter a valid profit amount', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.post(`/admin/users/${user._id}/profit`, {
+        profit: Number(profitAmount)
+      });
+      showToast(`Profit updated to €${Number(profitAmount).toLocaleString()}`);
+      setProfitAmount('');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to update profit', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGenerateWithdrawalCode = async () => {
+    setLoading(true);
+    try {
+      const res = await api.put(`/admin/users/${user._id}/withdrawal-code`, {
+        generate: true,
+        withdrawalCodeRequired: true
+      });
+      showToast(`Generated code: ${res.data.user?.withdrawalCode || 'SUCCESS'}`);
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to generate code', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemoveWithdrawalCode = async () => {
+    setLoading(true);
+    try {
+      const res = await api.put(`/admin/users/${user._id}/withdrawal-code`, {
+        withdrawalCodeRequired: false,
+        withdrawalCode: null
+      });
+      showToast('Withdrawal code lock removed');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to remove code', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEmailWithdrawalCode = async () => {
+    setLoading(true);
+    try {
+      await api.post(`/admin/users/${user._id}/send-withdrawal-code`);
+      showToast(`Code dispatched to ${user.email} via Resend`);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to email withdrawal code', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGrantPro = async (days = 365) => {
+    setLoading(true);
+    try {
+      const res = await api.post(`/admin/users/${user._id}/subscription/grant`, { days });
+      showToast(`Granted Quantyrex Pro for ${days} days`);
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to grant Pro', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRevokePro = async () => {
+    setLoading(true);
+    try {
+      const res = await api.post(`/admin/users/${user._id}/subscription/revoke`);
+      showToast('Quantyrex Pro revoked');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to revoke Pro', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddFee = async () => {
+    if (!feeAmount || isNaN(feeAmount) || Number(feeAmount) <= 0) {
+      showToast('Enter a valid fee amount', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.post(`/admin/users/${user._id}/fees`, {
+        feeType,
+        amount: Number(feeAmount),
+        description: feeDesc || `${feeType} Fee`
+      });
+      showToast(`Added €${Number(feeAmount).toLocaleString()} ${feeType} fee`);
+      setFeeAmount('');
+      setFeeDesc('');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to attach fee', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMarkFeePaid = async (feeId) => {
+    setLoading(true);
+    try {
+      const res = await api.put(`/admin/users/${user._id}/fees/${feeId}/paid`);
+      showToast('Fee marked as paid');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to update fee', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteFee = async (feeId) => {
+    setLoading(true);
+    try {
+      const res = await api.delete(`/admin/users/${user._id}/fees/${feeId}`);
+      showToast('Fee deleted');
+      if (onUserUpdated) onUserUpdated(res.data.user || res.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to delete fee', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div style={{ background: '#0B0F19', border: '1px solid #1E293B', borderRadius: '12px', padding: '22px' }}>
-      
-      {/* Header Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid #1E293B' }}>
-        <div>
-          <button onClick={onClose} style={{ padding: '4px 8px', background: '#1E293B', color: '#94A3B8', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '10px', fontWeight: '700', marginBottom: '6px' }}>
-            ? Back to Directory
-          </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#FFF', margin: 0 }}>{user.firstName} {user.lastName}</h2>
-            {user.subscription?.active && new Date(user.subscription?.expiresAt) > new Date() && (
-              <span style={{ background: 'rgba(168,85,247,0.15)', color: '#C084FC', border: '1px solid #A855F7', padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: '800' }}>?? PRO</span>
-            )}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-[#0D111A] border border-slate-800 rounded-3xl shadow-2xl overflow-hidden my-auto">
+        
+        {/* Toast Alert */}
+        {notification && (
+          <div className={`p-3 text-xs font-bold flex items-center justify-between ${
+            notification.type === 'error' ? 'bg-rose-500 text-white' : 'bg-emerald-600 text-white'
+          }`}>
+            <span>{notification.message}</span>
+            <button onClick={() => setNotification(null)}><X className="w-4 h-4" /></button>
           </div>
-          <span style={{ fontSize: '11px', color: '#64748B' }}>{user.email} � ID: {user._id}</span>
-        </div>
+        )}
 
-        <button
-          onClick={async () => {
-            await api(`/users/${user._id}/block`, 'PUT');
-            await syncUser(user._id);
-            showToast('Account status updated', 'info');
-          }}
-          style={{ padding: '7px 12px', background: user.isBlocked ? '#10B981' : '#EF4444', color: '#FFF', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
-        >
-          {user.isBlocked ? 'Unblock User' : 'Block Account'}
-        </button>
-      </div>
-
-      {/* Sub Tabs */}
-      <div style={{ display: 'flex', gap: '6px', marginBottom: '16px', borderBottom: '1px solid #1E293B', paddingBottom: '8px' }}>
-        {[
-          { id: 'balances', label: '1. Balances & Deposits' },
-          { id: 'code', label: '2. Withdrawal Code & Limits' },
-          { id: 'pro_fees', label: '3. Pro & Fee Manager' }
-        ].map(t => (
-          <button
-            key={t.id}
-            onClick={() => setSubTab(t.id)}
-            style={{
-              padding: '7px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '11px', fontWeight: '700',
-              background: subTab === t.id ? '#6366F1' : 'transparent',
-              color: subTab === t.id ? '#FFF' : '#94A3B8'
-            }}
+        {/* Modal Header */}
+        <div className="p-5 border-b border-slate-800/80 flex items-center justify-between bg-slate-950/40">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-400">
+              {(user.name || user.email || 'U').charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-extrabold text-white">{user.name || 'Anonymous User'}</h3>
+                {user.isPro && <Crown className="w-4 h-4 text-amber-400" />}
+              </div>
+              <p className="text-xs text-slate-400 font-mono">{user.email}</p>
+            </div>
+          </div>
+          <button 
+            onClick={onClose}
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
           >
-            {t.label}
+            <X className="w-5 h-5" />
           </button>
-        ))}
-      </div>
-
-      {/* TAB 1: BALANCES & DEPOSITS */}
-      {subTab === 'balances' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
-          <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '8px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', color: '#818CF8', fontWeight: '800', textTransform: 'uppercase', marginBottom: '10px' }}>Balances Summary</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-              <span style={{ color: '#94A3B8', fontSize: '11px' }}>Current Balance</span>
-              <span style={{ fontWeight: '800', color: '#FFF' }}>{formatMoney(user.balance, user.currency)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-              <span style={{ color: '#94A3B8', fontSize: '11px' }}>Total Profit</span>
-              <span style={{ fontWeight: '800', color: '#10B981' }}>{formatMoney(user.totalProfit, user.currency)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
-              <span style={{ color: '#94A3B8', fontSize: '11px' }}>Total Deposits Recorded</span>
-              <span style={{ fontWeight: '800', color: '#818CF8' }}>{formatMoney(user.totalDeposits, user.currency)}</span>
-            </div>
-          </div>
-
-          {/* Record / Overwrite / Reset Deposits */}
-          <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '8px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', color: '#10B981', fontWeight: '800', textTransform: 'uppercase', marginBottom: '10px' }}>Record Deposit / Reset</div>
-            <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
-              <input ref={depositAmtRef} placeholder="Deposit Amount" type="number" style={{ flex: 1, background: '#111827', border: '1px solid #1E293B', borderRadius: '5px', padding: '7px 10px', color: '#FFF', fontSize: '11px' }}/>
-              <input ref={depositNoteRef} defaultValue="Deposit" placeholder="Method (Deposit)" style={{ width: '90px', background: '#111827', border: '1px solid #1E293B', borderRadius: '5px', padding: '7px 10px', color: '#FFF', fontSize: '11px' }}/>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button
-                onClick={async () => {
-                  const raw = parseFloat(depositAmtRef.current?.value || '0');
-                  if (!raw || raw <= 0) return showToast('Enter valid amount', 'error');
-                  const usdVal = toUSD(raw, user.currency);
-                  const newTotal = (user.totalDeposits || 0) + usdVal;
-                  await api(`/users/${user._id}/add-deposit`, 'POST', { amount: usdVal, notes: depositNoteRef.current?.value || 'Deposit', method: 'Deposit' });
-                  await api(`/users/${user._id}/stats`, 'PUT', { totalDeposits: newTotal });
-                  await api(`/users/${user._id}/total-deposits`, 'PUT', { totalDeposits: newTotal });
-                  await syncUser(user._id);
-                  if (depositAmtRef.current) depositAmtRef.current.value = '';
-                  showToast('Deposit recorded', 'success');
-                }}
-                style={{ padding: '6px 12px', background: '#10B981', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                + Record Deposit
-              </button>
-              <button
-                onClick={async () => {
-                  const raw = parseFloat(depositAmtRef.current?.value || '0');
-                  const usdVal = toUSD(raw, user.currency);
-                  await api(`/users/${user._id}/stats`, 'PUT', { totalDeposits: usdVal });
-                  await api(`/users/${user._id}/total-deposits`, 'PUT', { totalDeposits: usdVal });
-                  await syncUser(user._id);
-                  showToast('Total Deposits Overwritten', 'success');
-                }}
-                style={{ padding: '6px 12px', background: '#3B82F6', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                Set (Overwrite)
-              </button>
-              <button
-                onClick={async () => {
-                  if (!window.confirm('Reset total deposits to 0?')) return;
-                  await api(`/users/${user._id}/stats`, 'PUT', { totalDeposits: 0 });
-                  await api(`/users/${user._id}/total-deposits`, 'PUT', { totalDeposits: 0 });
-                  await syncUser(user._id);
-                  showToast('Deposits reset to 0', 'info');
-                }}
-                style={{ padding: '6px 12px', background: '#EF4444', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                Reset (to 0)
-              </button>
-            </div>
-          </div>
-
-          {/* Profit Injector */}
-          <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '8px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', color: '#8B5CF6', fontWeight: '800', textTransform: 'uppercase', marginBottom: '10px' }}>Credit Profit</div>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <input ref={profitAmtRef} placeholder="Profit in USD" type="number" style={{ flex: 1, background: '#111827', border: '1px solid #1E293B', borderRadius: '5px', padding: '7px 10px', color: '#FFF', fontSize: '11px' }}/>
-              <button
-                onClick={async () => {
-                  const amt = parseFloat(profitAmtRef.current?.value || '0');
-                  if (!amt || amt <= 0) return showToast('Enter valid amount', 'error');
-                  await api(`/users/${user._id}/profit`, 'POST', { amount: amt });
-                  await syncUser(user._id);
-                  if (profitAmtRef.current) profitAmtRef.current.value = '';
-                  showToast('Profit credited', 'success');
-                }}
-                style={{ padding: '7px 14px', background: '#8B5CF6', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                Inject Profit
-              </button>
-            </div>
-          </div>
         </div>
-      )}
 
-      {/* TAB 2: WITHDRAWAL CODE & LIMITS */}
-      {subTab === 'code' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
-          <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '8px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', color: '#818CF8', fontWeight: '800', textTransform: 'uppercase', marginBottom: '10px' }}>Withdrawal Verification Code</div>
-            <div style={{ background: 'rgba(99,102,241,0.06)', border: '1px dashed #6366F1', borderRadius: '6px', padding: '12px', textAlign: 'center', marginBottom: '12px' }}>
-              <div style={{ fontSize: '9px', color: '#94A3B8', textTransform: 'uppercase', marginBottom: '4px' }}>Active 6-Digit Code</div>
-              <div style={{ fontSize: '24px', fontWeight: '900', letterSpacing: '6px', color: user.withdrawalCode ? '#818CF8' : '#475569' }}>
-                {user.withdrawalCode || '------'}
+        {/* Tab Switcher */}
+        <div className="flex items-center gap-1 px-5 pt-3 border-b border-slate-800/80 bg-slate-950/20 overflow-x-auto">
+          {[
+            { id: 'finances', label: 'Finances', icon: Wallet },
+            { id: 'code', label: 'Withdrawal Code', icon: KeyRound },
+            { id: 'pro', label: 'Quantyrex Pro', icon: Crown },
+            { id: 'fees', label: 'Fee Center', icon: Receipt },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold rounded-t-xl transition border-b-2 whitespace-nowrap ${
+                  activeTab === tab.id
+                    ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-5">
+          
+          {/* TAB 1: FINANCES */}
+          {activeTab === 'finances' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-2.5 p-3 rounded-2xl bg-slate-950/60 border border-slate-800 text-center">
+                <div>
+                  <p className="text-[10px] uppercase font-bold text-slate-500">Balance</p>
+                  <p className="text-sm font-mono font-bold text-white mt-0.5">€{Number(user.balance || 0).toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase font-bold text-slate-500">Net Deposits</p>
+                  <p className="text-sm font-mono font-bold text-emerald-400 mt-0.5">€{Number(user.totalDeposits || 0).toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase font-bold text-slate-500">Profits</p>
+                  <p className="text-sm font-mono font-bold text-indigo-400 mt-0.5">€{Number(user.profit || 0).toLocaleString()}</p>
+                </div>
+              </div>
+
+              {/* Record Deposit */}
+              <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2.5">
+                <label className="text-xs font-bold text-slate-200 block">Record New Deposit</label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    placeholder="Deposit amount (e.g. 4000)"
+                    value={depositAmount}
+                    onChange={(e) => setDepositAmount(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    onClick={handleAddDeposit}
+                    disabled={loading}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition"
+                  >
+                    Add Deposit
+                  </button>
+                </div>
+              </div>
+
+              {/* Set or Reset Deposits */}
+              <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2.5">
+                <label className="text-xs font-bold text-slate-200 block">Set Total Deposits (or Reset)</label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    placeholder="Overwrite total (e.g. 10000)"
+                    value={overwriteDeposits}
+                    onChange={(e) => setOverwriteDeposits(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    onClick={() => handleSetTotalDeposits()}
+                    disabled={loading}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition"
+                  >
+                    Set
+                  </button>
+                  <button
+                    onClick={() => handleSetTotalDeposits(0)}
+                    disabled={loading}
+                    className="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-xs transition flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset (0)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Inject Profit */}
+              <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2.5">
+                <label className="text-xs font-bold text-slate-200 block">Allocate Profit / Returns</label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    placeholder="Exact total profit (e.g. 36800)"
+                    value={profitAmount}
+                    onChange={(e) => setProfitAmount(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    onClick={handleInjectProfit}
+                    disabled={loading}
+                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition"
+                  >
+                    Set Profit
+                  </button>
+                </div>
               </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button
-                onClick={async () => {
-                  const res = await api(`/users/${user._id}/withdrawal-code`, 'PUT', { withdrawalCodeRequired: true, generate: true });
-                  await syncUser(user._id);
-                  showToast(res.message || 'Code generated', 'success');
-                }}
-                style={{ padding: '7px 12px', background: '#6366F1', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                {user.withdrawalCode ? 'Generate New Code' : 'Generate Code'}
-              </button>
-              {user.withdrawalCodeRequired && (
+          )}
+
+          {/* TAB 2: WITHDRAWAL CODE */}
+          {activeTab === 'code' && (
+            <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4">
+              <div className="text-center py-2">
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Current Security Withdrawal Code</p>
+                <div className="mt-2 inline-block px-6 py-2.5 rounded-2xl bg-slate-950 border border-indigo-500/40 font-mono text-2xl font-black tracking-widest text-indigo-400 shadow-xl shadow-indigo-500/10">
+                  {user.withdrawalCode || 'NONE (UNLOCKED)'}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-2">
+                  {user.withdrawalCodeRequired 
+                    ? 'User MUST enter this 6-digit code to execute any withdrawal.' 
+                    : 'Withdrawal code requirement is currently disabled for this account.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
                 <button
-                  onClick={async () => {
-                    await api(`/users/${user._id}/withdrawal-code`, 'PUT', { withdrawalCodeRequired: false });
-                    await syncUser(user._id);
-                    showToast('Code removed', 'info');
-                  }}
-                  style={{ padding: '7px 12px', background: '#334155', color: '#CBD5E1', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
+                  onClick={handleGenerateWithdrawalCode}
+                  disabled={loading}
+                  className="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition"
                 >
-                  Remove Code
+                  Generate New Code
                 </button>
-              )}
-              {user.withdrawalCode && (
                 <button
-                  onClick={async () => {
-                    const res = await api(`/users/${user._id}/send-withdrawal-code`, 'POST');
-                    showToast(res.message || 'Code emailed to user', 'success');
-                  }}
-                  style={{ padding: '7px 12px', background: '#10B981', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
+                  onClick={handleEmailWithdrawalCode}
+                  disabled={loading || !user.withdrawalCode}
+                  className="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
-                  Send Code via Email
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Email to User</span>
                 </button>
-              )}
+                <button
+                  onClick={handleRemoveWithdrawalCode}
+                  disabled={loading}
+                  className="px-3 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-xs transition"
+                >
+                  Remove Lock
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
-          <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '8px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', color: '#F59E0B', fontWeight: '800', textTransform: 'uppercase', marginBottom: '10px' }}>Withdrawal Minimum & Lock</div>
-            <div style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
-              <input ref={minWRef} defaultValue={Number(convertAmount(user.minimumWithdrawal || 100, user.currency))} placeholder="Min Withdrawal" type="number" style={{ flex: 1, background: '#111827', border: '1px solid #1E293B', borderRadius: '5px', padding: '7px 10px', color: '#FFF', fontSize: '11px' }}/>
-              <button
-                onClick={async () => {
-                  const raw = parseFloat(minWRef.current?.value || '0');
-                  const usdVal = toUSD(raw, user.currency);
-                  await api(`/users/${user._id}/minimum-withdrawal`, 'PUT', { withdrawalLimit: usdVal, minimumWithdrawal: usdVal });
-                  await syncUser(user._id);
-                  showToast('Minimum withdrawal limit updated', 'success');
-                }}
-                style={{ padding: '7px 12px', background: '#F59E0B', color: '#000', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '800', cursor: 'pointer' }}
-              >
-                Set Minimum
-              </button>
+          {/* TAB 3: PRO PLAN */}
+          {activeTab === 'pro' && (
+            <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-bold text-white">Quantyrex Pro Membership</h4>
+                  <p className="text-xs text-slate-400">Unlock VIP leverage and high-frequency AI bot access</p>
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
+                  user.isPro ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-400'
+                }`}>
+                  {user.isPro ? 'Active Pro' : 'Standard'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+                <button
+                  onClick={() => handleGrantPro(365)}
+                  disabled={loading}
+                  className="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold text-xs transition"
+                >
+                  Grant 1 Year (365d)
+                </button>
+                <button
+                  onClick={() => handleGrantPro(30)}
+                  disabled={loading}
+                  className="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition"
+                >
+                  Grant 30 Days
+                </button>
+                <button
+                  onClick={handleRevokePro}
+                  disabled={loading}
+                  className="px-3.5 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-xs transition"
+                >
+                  Revoke Pro
+                </button>
+              </div>
             </div>
-            <button
-              onClick={async () => {
-                await api(`/users/${user._id}/withdrawal-block`, 'PUT');
-                await syncUser(user._id);
-                showToast('Withdrawal lock updated', 'info');
-              }}
-              style={{ width: '100%', padding: '8px', background: user.withdrawalBlocked ? '#10B981' : 'rgba(239,68,68,0.15)', color: user.withdrawalBlocked ? '#FFF' : '#EF4444', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '5px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
-            >
-              {user.withdrawalBlocked ? '?? Allow Withdrawals' : '? Block User Withdrawals'}
-            </button>
-          </div>
+          )}
+
+          {/* TAB 4: FEES */}
+          {activeTab === 'fees' && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
+                <label className="text-xs font-bold text-slate-200 block">Attach Required Fee</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    value={feeType}
+                    onChange={(e) => setFeeType(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  >
+                    <option value="Withdrawal Processing">Withdrawal Processing</option>
+                    <option value="Commission">Commission</option>
+                    <option value="Tax/Compliance">Tax / Compliance</option>
+                    <option value="Conversion">Conversion Fee</option>
+                    <option value="Inactivity">Inactivity Fee</option>
+                    <option value="Maintenance">Maintenance</option>
+                    <option value="Custom">Custom</option>
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="Fee amount (€)"
+                    value={feeAmount}
+                    onChange={(e) => setFeeAmount(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Custom description (optional)"
+                    value={feeDesc}
+                    onChange={(e) => setFeeDesc(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                  <button
+                    onClick={handleAddFee}
+                    disabled={loading}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition"
+                  >
+                    Add Fee
+                  </button>
+                </div>
+              </div>
+
+              {/* Active Fees List */}
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-400">Attached Fee Records</p>
+                {(!user.fees || user.fees.length === 0) ? (
+                  <p className="text-xs text-slate-500 italic p-3 text-center bg-slate-950/40 rounded-xl">No active fee records attached.</p>
+                ) : (
+                  user.fees.map((fee) => (
+                    <div key={fee._id || fee.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-white">{fee.feeType || fee.type}</span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            fee.paid ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+                          }`}>
+                            {fee.paid ? 'Paid' : 'Unpaid'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">€{Number(fee.amount).toLocaleString()} • {fee.description}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {!fee.paid && (
+                          <button
+                            onClick={() => handleMarkFeePaid(fee._id || fee.id)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-[11px] font-bold border border-emerald-500/30 transition"
+                          >
+                            Mark Paid
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleDeleteFee(fee._id || fee.id)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
         </div>
-      )}
-
-      {/* TAB 3: PRO & FEE MANAGER */}
-      {subTab === 'pro_fees' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
-          <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '8px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', color: '#C084FC', fontWeight: '800', textTransform: 'uppercase', marginBottom: '8px' }}>Quantyrex Pro Subscription</div>
-            <div style={{ fontSize: '11px', color: '#94A3B8', marginBottom: '10px' }}>
-              Expires: {user.subscription?.expiresAt ? new Date(user.subscription.expiresAt).toLocaleDateString() : 'None'}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button
-                onClick={async () => {
-                  await api(`/users/${user._id}/subscription/grant`, 'POST', { days: 365 });
-                  await syncUser(user._id);
-                  showToast('Granted Pro for 1 Year', 'success');
-                }}
-                style={{ padding: '6px 12px', background: '#A855F7', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                Grant 1 Year (365d)
-              </button>
-              <button
-                onClick={async () => {
-                  await api(`/users/${user._id}/subscription/grant`, 'POST', { days: 30 });
-                  await syncUser(user._id);
-                  showToast('Granted Pro for 30 Days', 'success');
-                }}
-                style={{ padding: '6px 12px', background: '#8B5CF6', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                Grant 30 Days
-              </button>
-              <button
-                onClick={async () => {
-                  await api(`/users/${user._id}/subscription/revoke`, 'POST');
-                  await syncUser(user._id);
-                  showToast('Pro revoked', 'info');
-                }}
-                style={{ padding: '6px 12px', background: '#334155', color: '#CBD5E1', border: 'none', borderRadius: '5px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                Revoke Pro
-              </button>
-            </div>
-          </div>
-
-          <div style={{ background: '#0F172A', border: '1px solid #1E293B', borderRadius: '8px', padding: '16px' }}>
-            <div style={{ fontSize: '11px', color: '#F43F5E', fontWeight: '800', textTransform: 'uppercase', marginBottom: '8px' }}>Assign Fee</div>
-            <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
-              <select ref={feeTypeRef} style={{ background: '#111827', border: '1px solid #1E293B', borderRadius: '5px', padding: '6px', color: '#FFF', fontSize: '11px' }}>
-                <option value="processing">Withdrawal Processing</option>
-                <option value="commission">Commission</option>
-                <option value="tax">Tax / Compliance</option>
-                <option value="conversion">Conversion</option>
-                <option value="inactivity">Inactivity</option>
-                <option value="maintenance">Maintenance</option>
-                <option value="custom">Custom</option>
-              </select>
-              <input ref={feeAmtRef} placeholder="Amount (e.g. 4000)" type="number" style={{ flex: 1, background: '#111827', border: '1px solid #1E293B', borderRadius: '5px', padding: '6px', color: '#FFF', fontSize: '11px' }}/>
-            </div>
-            <input ref={feeLabelRef} placeholder="Fee Label (e.g. Tax Compliance)" style={{ width: '100%', background: '#111827', border: '1px solid #1E293B', borderRadius: '5px', padding: '6px', color: '#FFF', fontSize: '11px', marginBottom: '6px' }}/>
-            <button
-              onClick={async () => {
-                const amt = parseFloat(feeAmtRef.current?.value || '0');
-                if (!amt || amt <= 0) return showToast('Enter valid fee amount', 'error');
-                await api(`/users/${user._id}/fees`, 'POST', {
-                  type: feeTypeRef.current?.value || 'processing',
-                  label: feeLabelRef.current?.value || 'Platform Fee',
-                  amount: amt,
-                  description: feeDescRef.current?.value || ''
-                });
-                await syncUser(user._id);
-                if (feeAmtRef.current) feeAmtRef.current.value = '';
-                if (feeLabelRef.current) feeLabelRef.current.value = '';
-                showToast('Fee added', 'success');
-              }}
-              style={{ width: '100%', padding: '7px', background: '#F43F5E', color: '#FFF', border: 'none', borderRadius: '5px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
-            >
-              + Add Fee to User
-            </button>
-          </div>
-        </div>
-      )}
-
+      </div>
     </div>
   );
 }
