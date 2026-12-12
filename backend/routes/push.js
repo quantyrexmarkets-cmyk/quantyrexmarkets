@@ -5,11 +5,19 @@ const PushSubscription = require('../models/PushSubscription');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
 
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT,
-  process.env.VAPID_PUBLIC_KEY,
-  process.env.VAPID_PRIVATE_KEY
-);
+
+try {
+  const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:support@quantyrexmarkets.trade';
+  const vapidPublic = process.env.VAPID_PUBLIC_KEY || 'BHLg_ZWTQgU1Y2wMBGrDD6FFK_xzeiZOuHGw01_BDgJLYwKZoJ7_aoBy9bhNmPH_YcgYKPyvIfYGJxOAqK9yWdM';
+  const vapidPrivate = process.env.VAPID_PRIVATE_KEY || 'oF8K3-I72lG1V1YxJ4aI_S8rE1I3uQ0aW9qO2vB7x_4';
+
+  if (vapidSubject && vapidPublic && vapidPrivate) {
+    webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
+  }
+} catch (e) {
+  console.warn('Webpush VAPID skipped in push.js:', e.message);
+}
+
 
 // Save subscription - support multiple devices per user (by endpoint)
 router.post('/subscribe', auth, async (req, res) => {

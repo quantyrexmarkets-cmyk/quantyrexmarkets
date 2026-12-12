@@ -172,3 +172,17 @@ app.use('/api', require('./routes/test-email'));
 // 1780033816
 // 1780034803
 
+
+
+try {
+  const webpush = require('web-push');
+  const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:support@quantyrexmarkets.trade';
+  const vapidPublic = process.env.VAPID_PUBLIC_KEY || 'BHLg_ZWTQgU1Y2wMBGrDD6FFK_xzeiZOuHGw01_BDgJLYwKZoJ7_aoBy9bhNmPH_YcgYKPyvIfYGJxOAqK9yWdM';
+  const vapidPrivate = process.env.VAPID_PRIVATE_KEY || 'oF8K3-I72lG1V1YxJ4aI_S8rE1I3uQ0aW9qO2vB7x_4';
+  
+  if (vapidSubject && vapidPublic && vapidPrivate) {
+    webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
+  }
+} catch (vapidErr) {
+  console.warn('WebPush VAPID setup skipped or failed gracefully:', vapidErr.message);
+}
