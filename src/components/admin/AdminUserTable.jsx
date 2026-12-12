@@ -1,14 +1,11 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { 
   Search, 
   Crown, 
   ShieldCheck, 
   ShieldAlert, 
-  SlidersHorizontal,
-  Mail,
-  Lock,
-  ArrowUpRight,
-  MoreVertical,
+  Mail, 
+  KeyRound,
   CheckCircle2,
   XCircle,
   ExternalLink
@@ -16,7 +13,7 @@ import {
 
 export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) {
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all'); // all, pro, blocked, kyc
+  const [filter, setFilter] = useState('all');
 
   const formatCurrency = (val) => {
     return new Intl.NumberFormat('en-US', {
@@ -27,10 +24,19 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
     }).format(Number(val) || 0);
   };
 
+  const getUserName = (u) => {
+    if (u.firstName && u.lastName) return `${u.firstName} ${u.lastName}`;
+    if (u.firstName) return u.firstName;
+    if (u.name) return u.name;
+    if (u.email) return u.email.split('@')[0];
+    return 'Trader Account';
+  };
+
   const filteredUsers = users.filter((u) => {
+    const name = getUserName(u).toLowerCase();
     const q = search.toLowerCase();
     const matchSearch = 
-      (u.name && u.name.toLowerCase().includes(q)) ||
+      name.includes(q) ||
       (u.email && u.email.toLowerCase().includes(q)) ||
       (u._id && u._id.toLowerCase().includes(q));
 
@@ -44,7 +50,7 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 font-['Plus_Jakarta_Sans',sans-serif]">
       {/* Search & Filter Header */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
         <div className="relative flex-1">
@@ -103,72 +109,75 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
-                {filteredUsers.map((u) => (
-                  <tr key={u._id} className="hover:bg-slate-800/30 transition">
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-bold text-white text-xs">
-                          {(u.name || u.email || 'U').charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="font-bold text-white flex items-center gap-1.5">
-                            {u.name || 'Anonymous User'}
-                            {u.isPro && <Crown className="w-3.5 h-3.5 text-amber-400" />}
+                {filteredUsers.map((u) => {
+                  const displayName = getUserName(u);
+                  return (
+                    <tr key={u._id} className="hover:bg-slate-800/30 transition">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-bold text-white text-xs shadow-md">
+                            {displayName.charAt(0).toUpperCase()}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono">{u.email}</div>
+                          <div>
+                            <div className="font-bold text-white flex items-center gap-1.5">
+                              {displayName}
+                              {u.isPro && <Crown className="w-3.5 h-3.5 text-amber-400" />}
+                            </div>
+                            <div className="text-[11px] text-slate-400 font-mono">{u.email}</div>
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="py-3.5 px-4 text-right font-mono font-bold text-white">
-                      {formatCurrency(u.balance)}
-                    </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-bold text-white">
+                        {formatCurrency(u.balance)}
+                      </td>
 
-                    <td className="py-3.5 px-4 text-right font-mono text-emerald-400 font-semibold">
-                      {formatCurrency(u.totalDeposits)}
-                    </td>
+                      <td className="py-3.5 px-4 text-right font-mono text-emerald-400 font-semibold">
+                        {formatCurrency(u.totalDeposits)}
+                      </td>
 
-                    <td className="py-3.5 px-4 text-right font-mono text-indigo-400 font-semibold">
-                      {formatCurrency(u.profit)}
-                    </td>
+                      <td className="py-3.5 px-4 text-right font-mono text-indigo-400 font-semibold">
+                        {formatCurrency(u.profit || u.totalProfit)}
+                      </td>
 
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          u.kycStatus === 'verified' || u.isKycVerified
-                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                            : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                        }`}>
-                          {u.kycStatus === 'verified' || u.isKycVerified ? 'Verified' : 'Unverified'}
-                        </span>
-                        {u.isPro && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                            PRO
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            u.kycStatus === 'verified' || u.isKycVerified
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                          }`}>
+                            {u.kycStatus === 'verified' || u.isKycVerified ? 'Verified' : 'Unverified'}
                           </span>
+                          {u.isPro && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                              PRO
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-center font-mono">
+                        {u.withdrawalCodeRequired ? (
+                          <span className="px-2.5 py-1 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold text-xs tracking-widest">
+                            {u.withdrawalCode || 'LOCKED'}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500 text-[11px]">None (Open)</span>
                         )}
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="py-3.5 px-4 text-center font-mono">
-                      {u.withdrawalCodeRequired ? (
-                        <span className="px-2.5 py-1 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-bold text-xs tracking-widest">
-                          {u.withdrawalCode || 'LOCKED'}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 text-[11px]">None (Open)</span>
-                      )}
-                    </td>
-
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => onSelectUser(u)}
-                        className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-indigo-600/25 active:scale-95"
-                      >
-                        Manage Trader
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          onClick={() => onSelectUser(u)}
+                          className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-indigo-600/25 active:scale-95"
+                        >
+                          Manage Trader
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

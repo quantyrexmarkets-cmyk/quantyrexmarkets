@@ -1,23 +1,17 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Menu, 
   RefreshCw, 
   Shield, 
   AlertCircle, 
-  CheckCircle2,
-  Users,
-  ArrowDownLeft,
-  ArrowUpRight,
-  TrendingUp,
-  ShieldCheck,
-  Receipt,
-  Mail
+  CheckCircle2
 } from 'lucide-react';
 import api from '../services/api';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import AdminOverview from '../components/admin/AdminOverview';
 import AdminUserTable from '../components/admin/AdminUserTable';
 import AdminUserModal from '../components/admin/AdminUserModal';
+import AdminActionViews from '../components/admin/AdminActionViews';
 
 export default function AdminPanel() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -25,26 +19,28 @@ export default function AdminPanel() {
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState(null);
 
-  // Platform State
+  // Platform Data State
   const [users, setUsers] = useState([]);
   const [deposits, setDeposits] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [kycList, setKycList] = useState([]);
+  const [trades, setTrades] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
 
   const fetchAdminData = useCallback(async () => {
     setLoading(true);
     setSyncError(null);
     try {
-      const [usersRes, depRes, withRes] = await Promise.allSettled([
+      const [usersRes, depRes, withRes, kycRes, tradeRes] = await Promise.allSettled([
         api.get('/admin/users'),
         api.get('/admin/deposits'),
-        api.get('/admin/withdrawals')
+        api.get('/admin/withdrawals'),
+        api.get('/admin/kyc'),
+        api.get('/admin/trades')
       ]);
 
       if (usersRes.status === 'fulfilled') {
         setUsers(usersRes.value.data?.users || usersRes.value.data || []);
-      } else {
-        console.warn('Failed users sync:', usersRes.reason);
       }
 
       if (depRes.status === 'fulfilled') {
@@ -55,8 +51,16 @@ export default function AdminPanel() {
         setWithdrawals(withRes.value.data?.withdrawals || withRes.value.data || []);
       }
 
+      if (kycRes.status === 'fulfilled') {
+        setKycList(kycRes.value.data?.kyc || kycRes.value.data?.submissions || kycRes.value.data || []);
+      }
+
+      if (tradeRes.status === 'fulfilled') {
+        setTrades(tradeRes.value.data?.trades || tradeRes.value.data || []);
+      }
+
       if (usersRes.status === 'rejected' && depRes.status === 'rejected') {
-        throw new Error('Unable to reach backend API. Retrying connection...');
+        throw new Error('Unable to connect to live backend node. Retrying...');
       }
     } catch (err) {
       console.error('Admin sync error:', err);
@@ -81,13 +85,15 @@ export default function AdminPanel() {
     totalUsers: users.length,
     pendingDeposits: deposits.filter(d => d.status === 'pending').length,
     pendingWithdrawals: withdrawals.filter(w => w.status === 'pending').length,
-    pendingKyc: users.filter(u => u.kycStatus === 'submitted' || u.kycStatus === 'pending').length
+    pendingKyc: kycList.length > 0 
+      ? kycList.filter(k => k.status === 'pending' || k.status === 'submitted').length
+      : users.filter(u => u.kycStatus === 'submitted' || u.kycStatus === 'pending').length
   };
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-slate-100 flex flex-col font-sans antialiased">
+    <div className="min-h-screen bg-[#07090E] text-slate-100 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] antialiased">
       
-      {/* Sidebar: Persistent on Desktop, Slide-in Drawer on Mobile */}
+      {/* Sidebar: Desktop Persistent & Mobile Drawer */}
       <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -96,11 +102,11 @@ export default function AdminPanel() {
         setMobileOpen={setMobileOpen}
       />
 
-      {/* Main Content Viewport */}
+      {/* Main Content Area */}
       <div className="lg:pl-72 flex-1 flex flex-col min-w-0">
         
-        {/* Sticky Header with Hamburger for Mobile */}
-        <header className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-8 py-3.5 bg-[#0B0E14]/90 backdrop-blur-xl border-b border-slate-800/80">
+        {/* Top Header */}
+        <header className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-8 py-3.5 bg-[#080B11]/90 backdrop-blur-xl border-b border-slate-800/80">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
@@ -121,7 +127,7 @@ export default function AdminPanel() {
             <button
               onClick={fetchAdminData}
               disabled={loading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition disabled:opacity-50 active:scale-95"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition disabled:opacity-50 active:scale-95 shadow-md"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
               <span className="hidden sm:inline">Sync Live</span>
@@ -138,20 +144,21 @@ export default function AdminPanel() {
             </div>
             <button
               onClick={fetchAdminData}
-              className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition whitespace-nowrap ml-2"
+              className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition whitespace-nowrap ml-2 shadow"
             >
               Retry Sync
             </button>
           </div>
         )}
 
-        {/* Master Tab Content */}
+        {/* Dynamic Tab Router */}
         <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto space-y-6">
           {activeTab === 'overview' && (
             <AdminOverview
               users={users}
               deposits={deposits}
               withdrawals={withdrawals}
+              kycList={kycList}
               onSelectUser={setSelectedUser}
               onNavigateTab={setActiveTab}
               onRefresh={fetchAdminData}
@@ -167,7 +174,41 @@ export default function AdminPanel() {
             />
           )}
 
-          {/* User Command Center Modal */}
+          {['deposits', 'withdrawals', 'kyc', 'broadcast'].includes(activeTab) && (
+            <AdminActionViews
+              activeTab={activeTab}
+              deposits={deposits}
+              withdrawals={withdrawals}
+              kycList={kycList}
+              trades={trades}
+              users={users}
+              onRefresh={fetchAdminData}
+              loading={loading}
+            />
+          )}
+
+          {activeTab === 'fees' && (
+            <AdminUserTable
+              users={users}
+              onSelectUser={setSelectedUser}
+              onRefresh={fetchAdminData}
+            />
+          )}
+
+          {activeTab === 'trades' && (
+            <AdminActionViews
+              activeTab={activeTab}
+              deposits={deposits}
+              withdrawals={withdrawals}
+              kycList={kycList}
+              trades={trades}
+              users={users}
+              onRefresh={fetchAdminData}
+              loading={loading}
+            />
+          )}
+
+          {/* User Command Modal */}
           {selectedUser && (
             <AdminUserModal
               user={selectedUser}
