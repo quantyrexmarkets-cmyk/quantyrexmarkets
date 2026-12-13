@@ -4,7 +4,7 @@ import { extractCurrencyCode, CURRENCY_SYMBOLS, DEFAULT_RATES } from '../utils/c
 
 const CurrencyContext = createContext();
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets.onrender.com/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
 
 export function CurrencyProvider({ children }) {
   const { user } = useAuth() || {};
