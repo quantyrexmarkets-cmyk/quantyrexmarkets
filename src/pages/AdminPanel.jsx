@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Users,
   DollarSign,
@@ -176,7 +176,7 @@ export default function AdminPanel() {
               <span className="text-xs font-medium">Traders</span>
               <Users className="w-4 h-4 text-blue-400" />
             </div>
-            <div className="text-xl font-bold text-white">{users.length}</div>
+            <div className="text-base sm:text-lg font-semibold text-slate-100 tabular-nums truncate">{users.length}</div>
           </div>
 
           <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
@@ -184,7 +184,7 @@ export default function AdminPanel() {
               <span className="text-xs font-medium">Total Balance</span>
               <DollarSign className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-xl font-bold text-white">{formatCurrency(totalBalanceUSD, 'USD')}</div>
+            <div className="text-base sm:text-lg font-semibold text-slate-100 tabular-nums truncate">{formatCurrency(totalBalanceUSD, 'USD')}</div>
           </div>
 
           <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
@@ -192,7 +192,7 @@ export default function AdminPanel() {
               <span className="text-xs font-medium">Total Deposits</span>
               <ArrowDownRight className="w-4 h-4 text-slate-300" />
             </div>
-            <div className="text-xl font-bold text-slate-200">{formatCurrency(totalDepositsUSD, 'USD')}</div>
+            <div className="text-base sm:text-lg font-semibold text-slate-200 tabular-nums truncate">{formatCurrency(totalDepositsUSD, 'USD')}</div>
           </div>
 
           <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
@@ -200,7 +200,7 @@ export default function AdminPanel() {
               <span className="text-xs font-medium">Pending Verifications</span>
               <ShieldCheck className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="text-xl font-bold text-amber-400">{kycQueue.length}</div>
+            <div className="text-base sm:text-lg font-semibold text-amber-400 tabular-nums truncate">{kycQueue.length}</div>
           </div>
         </div>
 
