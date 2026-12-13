@@ -146,7 +146,7 @@ export default function AdminPanel() {
       <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stats={{ pendingKyc: kycQueue.length, pendingDeposits: depositQueue.length, pendingWithdrawals: withdrawalQueue.length, totalUsers: users.length }}
+        mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stats={{ pendingKyc: kycQueue.filter(u => u.kycStatus === 'submitted').length, pendingDeposits: depositQueue.length, pendingWithdrawals: withdrawalQueue.length, totalUsers: users.length }}
         
         
       />
@@ -201,7 +201,7 @@ export default function AdminPanel() {
               <span className="text-xs font-medium">Pending Verifications</span>
               <ShieldCheck className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="text-base sm:text-lg font-semibold text-amber-400 tabular-nums truncate">{kycQueue.length}</div>
+            <div className="text-base sm:text-lg font-semibold text-amber-400 tabular-nums truncate">{kycQueue.filter(u => u.kycStatus === 'submitted').length}</div>
           </div>
         </div>
 

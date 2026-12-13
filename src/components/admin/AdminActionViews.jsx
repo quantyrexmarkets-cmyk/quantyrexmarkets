@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   CheckCircle, 
   XCircle, 
@@ -31,7 +31,7 @@ const getAuthHeaders = () => {
 export function KYCQueueView({ onSelectUser, onRefresh }) {
   const [kycList, setKycList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('pending'); // 'pending' | 'all' | 'verified' | 'rejected'
+  const [filter, setFilter] = useState('pending'); // 'pending' | 'all' | 'approved' | 'rejected'
   const [searchTerm, setSearchTerm] = useState('');
   const [actionLoading, setActionLoading] = useState(null);
   const [selectedDoc, setSelectedDoc] = useState(null);
@@ -39,7 +39,7 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
   const fetchKycQueue = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/admin/users`, {
+      const res = await fetch(`${API_BASE_URL}/admin/kyc`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
@@ -62,13 +62,13 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
   const handleKycStatus = async (userId, newStatus, reason = '') => {
     try {
       setActionLoading(userId);
-      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/kyc`, {
+      const res = await fetch(`${API_BASE_URL}/admin/kyc/${userId}`, {
         method: 'PUT',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ kycStatus: newStatus, rejectionReason: reason })
+        body: JSON.stringify({ status: newStatus })
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok) {
         await fetchKycQueue();
         if (onRefresh) onRefresh();
       }
@@ -100,7 +100,7 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
       {/* Filters and Search Bar */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="flex items-center gap-2">
-          {['pending', 'verified', 'rejected', 'all'].map((f) => (
+          {['pending', 'approved', 'rejected', 'all'].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -160,7 +160,7 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
                           {user.firstName || user.lastName ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : 'Unnamed User'}
                         </span>
                         <span className={`px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider font-semibold ${
-                          status === 'verified' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
+                          status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
                           status === 'pending' || status === 'submitted' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
                           status === 'rejected' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' :
                           'bg-slate-700/20 text-slate-400 border border-slate-700/30'
@@ -172,17 +172,18 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
                       
                       {/* Document Links if present */}
                       {user.kycData && (
-                        <div className="flex items-center gap-2 mt-2 text-[11px] text-slate-400">
+                        <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-slate-400">
                           <span className="text-slate-500">Doc:</span>
-                          <span className="text-slate-300 font-medium">{user.kycData.documentType || 'Identity Document'}</span>
-                          {user.kycData.documentUrl && (
+                          <span className="text-slate-300 font-medium">{user.kycData.idType || 'Identity Document'}{user.kycData.idNumber ? ' - ' + user.kycData.idNumber : ''}</span>
+                          {[['idFront', 'ID Front'], ['idBack', 'ID Back'], ['selfie', 'Selfie']].filter(([k]) => user.kycData[k]).map(([k, l]) => (
                             <button
-                              onClick={() => setSelectedDoc(user.kycData.documentUrl)}
+                              key={k}
+                              onClick={() => setSelectedDoc(user.kycData[k])}
                               className="text-blue-400 hover:text-blue-300 inline-flex items-center gap-1 font-medium ml-2"
                             >
-                              <Eye className="w-3 h-3" /> View Document
+                              <Eye className="w-3 h-3" /> {l}
                             </button>
-                          )}
+                          ))}
                         </div>
                       )}
                     </div>
@@ -190,7 +191,7 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
 
                   <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
                     <button
-                      onClick={() => handleKycStatus(user._id || user.id, 'verified')}
+                      onClick={() => handleKycStatus(user._id || user.id, 'approved')}
                       disabled={actionLoading === (user._id || user.id)}
                       className="px-3 py-1.5 bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-400 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition disabled:opacity-50"
                     >
