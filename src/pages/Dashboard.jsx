@@ -248,7 +248,12 @@ export default function Dashboard() {
                       <Lock size={14} /> Change Password
                     </div>
                     <div style={{ height: '1px', background: t.subtleBorder }} />
-                    <div onClick={() => { logout(); navigate('/signin'); setShowProfileMenu(false); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 16px', cursor: 'pointer', color: '#ef4444', fontSize: '11px' }}
+                    {user?.isAdmin && (
+                <div onClick={() => { navigate('/admin'); setShowProfileMenu(false); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', cursor: 'pointer', fontSize: '12px', fontWeight: '600', color: '#60a5fa', borderTop: `1px solid ${t.border}` }}>
+                  <LayoutDashboard size={14} /> Admin Panel
+                </div>
+              )}
+              <div onClick={() => { logout(); navigate('/signin'); setShowProfileMenu(false); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 16px', cursor: 'pointer', color: '#ef4444', fontSize: '11px' }}
                       onMouseEnter={e => e.currentTarget.style.background='rgba(239,68,68,0.05)'}
                       onMouseLeave={e => e.currentTarget.style.background='transparent'}>
                       <LogOut size={14} /> Logout
