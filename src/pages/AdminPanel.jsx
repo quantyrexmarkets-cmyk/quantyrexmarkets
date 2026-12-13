@@ -1,558 +1,508 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
-import axios from 'axios';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Users,
-  ShieldCheck,
-  ArrowDownLeft,
+  DollarSign,
+  ArrowDownRight,
   ArrowUpRight,
+  ShieldCheck,
+  Mail,
   Search,
   RefreshCw,
-  TrendingUp,
-  AlertCircle,
-  CheckCircle2,
-  XCircle,
-  Filter,
   Award,
-  Wallet,
-  Menu,
-  Receipt,
-  Mail,
-  Ban,
-  Lock
+  Sparkles,
+  Lock,
+  Ban
 } from 'lucide-react';
+import { formatCurrency } from '../utils/currency';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import AdminUserModal from '../components/admin/AdminUserModal';
-import { formatCurrency } from '../utils/currency';
 import {
-  AdminKYCView,
-  AdminDepositsView,
-  AdminWithdrawalsView,
-  getDisplayName
+  KYCQueueView,
+  DepositsQueueView,
+  WithdrawalsQueueView
 } from '../components/admin/AdminActionViews';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
 
 export default function AdminPanel() {
-  const [activeTab, setActiveTab] = useState('overview');
-  const [mobileOpen, setMobileOpen] = useState(false);
-
+  const [activeTab, setActiveTab] = useState('users');
   const [users, setUsers] = useState([]);
-  const [kycList, setKycList] = useState([]);
-  const [deposits, setDeposits] = useState([]);
-  const [withdrawals, setWithdrawals] = useState([]);
-
-  const [loading, setLoading] = useState(false);
+  const [kycQueue, setKycQueue] = useState([]);
+  const [depositQueue, setDepositQueue] = useState([]);
+  const [withdrawalQueue, setWithdrawalQueue] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [kycFilter, setKycFilter] = useState('all');
   const [selectedUser, setSelectedUser] = useState(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [alertMsg, setAlertMsg] = useState(null);
 
-  // Email broadcast state
-  const [broadcastSubject, setBroadcastSubject] = useState('');
-  const [broadcastMessage, setBroadcastMessage] = useState('');
-  const [sendingBroadcast, setSendingBroadcast] = useState(false);
+  // Email broadcast states
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailFeedback, setEmailFeedback] = useState(null);
 
-  const getAuthHeader = () => {
-    const token = localStorage.getItem('token') || localStorage.getItem('adminToken');
-    return { headers: { Authorization: `Bearer ${token}` } };
+  const getHeaders = () => {
+    const token = localStorage.getItem('token') || localStorage.getItem('quantyrex_admin_token');
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    };
   };
 
-  const showAlert = (message, type = 'success') => {
-    setAlertMsg({ message, type });
-    setTimeout(() => setAlertMsg(null), 4000);
-  };
-
-  // Fetch all collections
-  const fetchAllData = async () => {
+  const fetchAdminData = async () => {
     setLoading(true);
     try {
-      const config = getAuthHeader();
-      const [uRes, kRes, dRes, wRes] = await Promise.allSettled([
-        axios.get(`${API_BASE}/admin/users`, config),
-        axios.get(`${API_BASE}/admin/kyc`, config),
-        axios.get(`${API_BASE}/admin/deposits`, config),
-        axios.get(`${API_BASE}/admin/withdrawals`, config)
+      const headers = getHeaders();
+      const [uRes, kRes, dRes, wRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/admin/users`, { headers }).catch(() => ({ ok: false })),
+        fetch(`${API_BASE_URL}/admin/kyc`, { headers }).catch(() => ({ ok: false })),
+        fetch(`${API_BASE_URL}/admin/deposits`, { headers }).catch(() => ({ ok: false })),
+        fetch(`${API_BASE_URL}/admin/withdrawals`, { headers }).catch(() => ({ ok: false }))
       ]);
 
-      const userList = uRes.status === 'fulfilled' && Array.isArray(uRes.value.data)
-        ? uRes.value.data
-        : (uRes.status === 'fulfilled' && uRes.value.data?.users ? uRes.value.data.users : []);
-      setUsers(userList);
-
-      setKycList(kRes.status === 'fulfilled' && Array.isArray(kRes.value.data) ? kRes.value.data : []);
-      setDeposits(dRes.status === 'fulfilled' && Array.isArray(dRes.value.data) ? dRes.value.data : []);
-      setWithdrawals(wRes.status === 'fulfilled' && Array.isArray(wRes.value.data) ? wRes.value.data : []);
+      if (uRes.ok) {
+        const data = await uRes.json();
+        setUsers(data.users || data || []);
+      }
+      if (kRes.ok) {
+        const data = await kRes.json();
+        setKycQueue(data.requests || data || []);
+      }
+      if (dRes.ok) {
+        const data = await dRes.json();
+        setDepositQueue(data.deposits || data || []);
+      }
+      if (wRes.ok) {
+        const data = await wRes.json();
+        setWithdrawalQueue(data.withdrawals || data || []);
+      }
     } catch (err) {
-      console.error('Error fetching admin data:', err);
+      console.error('Failed to load admin data:', err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchAllData();
+    fetchAdminData();
   }, []);
 
-  // Aggregated Stats
-  const stats = useMemo(() => {
-    const totalUsers = users.length;
-    const totalBalance = users.reduce((acc, u) => acc + Number(u.balance || 0), 0);
-    const totalDeposited = users.reduce((acc, u) => {
-      return acc + Number(u.totalDeposits ?? u.totalDeposit ?? u.totalDeposited ?? 0);
-    }, 0);
-
-    const pendingKyc = kycList.filter((u) => u.kycStatus === 'submitted' || u.kycStatus === 'pending').length;
-    const pendingDeposits = deposits.filter((d) => d.status === 'pending').length;
-    const pendingWithdrawals = withdrawals.filter((w) => w.status === 'pending').length;
-
-    return {
-      totalUsers,
-      totalBalance,
-      totalDeposited,
-      pendingKyc,
-      pendingDeposits,
-      pendingWithdrawals
-    };
-  }, [users, kycList, deposits, withdrawals]);
-
-  // Filtered Users for Directory Table
-  const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      const name = getDisplayName(u).toLowerCase();
-      const email = (u.email || '').toLowerCase();
-      const term = searchTerm.toLowerCase();
-      const matchesSearch = name.includes(term) || email.includes(term);
-
-      if (kycFilter === 'all') return matchesSearch;
-      if (kycFilter === 'approved') return matchesSearch && u.kycStatus === 'approved';
-      if (kycFilter === 'submitted' || kycFilter === 'pending') {
-        return matchesSearch && (u.kycStatus === 'submitted' || u.kycStatus === 'pending');
+  const refreshCurrentUser = async () => {
+    if (!selectedUser) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/users`, { headers: getHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        const list = data.users || data || [];
+        setUsers(list);
+        const updated = list.find((u) => u._id === selectedUser._id);
+        if (updated) setSelectedUser(updated);
       }
-      if (kycFilter === 'rejected') return matchesSearch && u.kycStatus === 'rejected';
-      return matchesSearch;
-    });
-  }, [users, searchTerm, kycFilter]);
-
-  const pendingKycList = useMemo(() => {
-    return kycList.filter((k) => k.kycStatus === 'submitted' || k.kycStatus === 'pending' || k.kycData?.idFront);
-  }, [kycList]);
-
-  const pendingDepositsList = useMemo(() => deposits.filter((d) => d.status === 'pending'), [deposits]);
-  const pendingWithdrawalsList = useMemo(() => withdrawals.filter((w) => w.status === 'pending'), [withdrawals]);
-
-  // KYC Actions
-  const handleApproveKYC = async (id) => {
-    setLoading(true);
-    try {
-      await axios.put(`${API_BASE}/admin/kyc/${id}`, { status: 'approved' }, getAuthHeader());
-      showAlert('KYC verified and approved.');
-      await fetchAllData();
     } catch (err) {
-      showAlert('Failed to approve KYC', 'error');
-    } finally {
-      setLoading(false);
+      console.error('Error refreshing current user:', err);
     }
   };
 
-  const handleRejectKYC = async (id, reason) => {
-    setLoading(true);
-    try {
-      await axios.put(`${API_BASE}/admin/kyc/${id}`, { status: 'rejected', reason }, getAuthHeader());
-      showAlert('KYC rejected.');
-      await fetchAllData();
-    } catch (err) {
-      showAlert('Failed to reject KYC', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Deposit Actions
-  const handleApproveDeposit = async (id) => {
-    setLoading(true);
-    try {
-      await axios.put(`${API_BASE}/admin/deposits/${id}`, { status: 'approved' }, getAuthHeader());
-      showAlert('Deposit approved and credited.');
-      await fetchAllData();
-    } catch (err) {
-      showAlert('Failed to approve deposit', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRejectDeposit = async (id) => {
-    setLoading(true);
-    try {
-      await axios.put(`${API_BASE}/admin/deposits/${id}`, { status: 'rejected' }, getAuthHeader());
-      showAlert('Deposit marked rejected.');
-      await fetchAllData();
-    } catch (err) {
-      showAlert('Failed to reject deposit', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Withdrawal Actions
-  const handleApproveWithdrawal = async (id) => {
-    setLoading(true);
-    try {
-      await axios.put(`${API_BASE}/admin/withdrawals/${id}`, { status: 'approved' }, getAuthHeader());
-      showAlert('Withdrawal approved and settled.');
-      await fetchAllData();
-    } catch (err) {
-      showAlert('Failed to approve withdrawal', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRejectWithdrawal = async (id) => {
-    setLoading(true);
-    try {
-      await axios.put(`${API_BASE}/admin/withdrawals/${id}`, { status: 'rejected' }, getAuthHeader());
-      showAlert('Withdrawal request rejected.');
-      await fetchAllData();
-    } catch (err) {
-      showAlert('Failed to reject withdrawal', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Broadcast Email
+  // Broadcast email
   const handleSendBroadcast = async (e) => {
     e.preventDefault();
-    if (!broadcastSubject || !broadcastMessage) return showAlert('Please fill out all fields.', 'error');
-    setSendingBroadcast(true);
+    if (!emailSubject || !emailBody) return;
+    setEmailSending(true);
+    setEmailFeedback(null);
     try {
-      await axios.post(`${API_BASE}/admin/email/bulk`, { subject: broadcastSubject, message: broadcastMessage }, getAuthHeader());
-      showAlert('Announcement broadcast dispatched.');
-      setBroadcastSubject('');
-      setBroadcastMessage('');
+      const res = await fetch(`${API_BASE_URL}/admin/broadcast`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ subject: emailSubject, message: emailBody })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Broadcast failed');
+      setEmailFeedback({ type: 'success', message: 'Broadcast email dispatched successfully to all clients!' });
+      setEmailSubject('');
+      setEmailBody('');
     } catch (err) {
-      showAlert('Failed to send broadcast', 'error');
+      setEmailFeedback({ type: 'error', message: err.message });
     } finally {
-      setSendingBroadcast(false);
+      setEmailSending(false);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100 font-sans flex">
-      {alertMsg && (
-        <div className={`fixed top-5 right-5 z-50 flex items-center gap-3 px-5 py-3 rounded-xl border shadow-2xl backdrop-blur-xl ${
-          alertMsg.type === 'error' ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-        }`}>
-          {alertMsg.type === 'error' ? <XCircle className="w-5 h-5 shrink-0" /> : <CheckCircle2 className="w-5 h-5 shrink-0" />}
-          <span className="text-sm font-medium">{alertMsg.message}</span>
-        </div>
-      )}
+  const filteredUsers = users.filter((u) => {
+    const q = searchTerm.toLowerCase();
+    const fullName = `${u.firstName || ''} ${u.lastName || ''}`.toLowerCase();
+    const email = (u.email || '').toLowerCase();
+    return fullName.includes(q) || email.includes(q);
+  });
 
-      {/* Sidebar Component */}
+  const totalBalanceUSD = users.reduce((sum, u) => sum + (parseFloat(u.balance) || 0), 0);
+  const totalDepositsUSD = users.reduce((sum, u) => {
+    const d = u.totalDeposits ?? u.totalDeposit ?? u.totalDeposited ?? 0;
+    return sum + (parseFloat(d) || 0);
+  }, 0);
+
+  return (
+    <div className="min-h-screen bg-[#070a10] text-slate-100 flex">
+      {/* Sidebar Navigation */}
       <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        stats={stats}
-        mobileOpen={mobileOpen}
-        setMobileOpen={setMobileOpen}
+        pendingKycCount={kycQueue.length}
+        pendingDepositsCount={depositQueue.length}
+        pendingWithdrawalsCount={withdrawalQueue.length}
       />
 
-      {/* Main View Area */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
-        {/* Top Header */}
-        <header className="sticky top-0 z-20 bg-[#0a0f1d]/90 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button onClick={() => setMobileOpen(true)} className="lg:hidden p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
-              <Menu className="w-5 h-5" />
-            </button>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
-              Quantyrex Executive Control
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                Master
-              </span>
-            </h1>
+      {/* Main Administrative Viewport */}
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+        
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+          <div>
+            <h1 className="text-2xl font-bold text-white tracking-tight">Executive Management</h1>
+            <p className="text-xs text-slate-400 mt-1">Quantyrex Global Liquidity & Trader Administration</p>
           </div>
-          <button onClick={fetchAllData} disabled={loading} className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-semibold text-slate-300 hover:text-white transition">
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
-            <span className="hidden sm:inline">Refresh Data</span>
+          <button
+            onClick={fetchAdminData}
+            disabled={loading}
+            className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold border border-slate-700 transition self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Sync System
           </button>
-        </header>
+        </div>
 
-        {/* Content Body */}
-        <main className="p-4 sm:p-8 space-y-8 flex-1 max-w-7xl w-full mx-auto">
-          {/* Top KPI Cards */}
-          {(activeTab === 'overview' || activeTab === 'users') && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div onClick={() => setActiveTab('users')} className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg cursor-pointer hover:border-slate-700 transition">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase text-slate-400">Total Traders</span>
-                  <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400"><Users className="w-4 h-4" /></div>
-                </div>
-                <div className="text-2xl font-black text-white">{stats.totalUsers}</div>
-              </div>
-
-              <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase text-slate-400">Platform AUM (USD)</span>
-                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400"><Wallet className="w-4 h-4" /></div>
-                </div>
-                <div className="text-2xl font-black text-emerald-400">${stats.totalBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              </div>
-
-              <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase text-slate-400">Total Deposited (USD)</span>
-                  <div className="p-2 rounded-xl bg-violet-500/10 text-violet-400"><TrendingUp className="w-4 h-4" /></div>
-                </div>
-                <div className="text-2xl font-black text-white">${stats.totalDeposited.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              </div>
-
-              <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase text-slate-400">Action Queue</span>
-                  <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400"><AlertCircle className="w-4 h-4" /></div>
-                </div>
-                <div className="text-2xl font-black text-amber-400">{stats.pendingKyc + stats.pendingDeposits + stats.pendingWithdrawals}</div>
-              </div>
+        {/* Global Statistics Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-medium">Traders</span>
+              <Users className="w-4 h-4 text-blue-400" />
             </div>
-          )}
+            <div className="text-xl font-bold text-white">{users.length}</div>
+          </div>
 
-          {/* OVERVIEW TAB */}
-          {activeTab === 'overview' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div onClick={() => setActiveTab('kyc')} className="bg-slate-900/80 border border-slate-800 hover:border-amber-500/40 p-6 rounded-2xl transition cursor-pointer shadow-lg space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="p-3 rounded-xl bg-amber-500/10 text-amber-400"><ShieldCheck className="w-6 h-6" /></div>
-                  <span className="text-2xl font-bold text-amber-400">{stats.pendingKyc}</span>
-                </div>
-                <h3 className="font-bold text-white text-base">KYC Queue</h3>
-                <p className="text-xs text-slate-400">Unreviewed ID documents and trader verification selfies.</p>
-              </div>
-
-              <div onClick={() => setActiveTab('deposits')} className="bg-slate-900/80 border border-slate-800 hover:border-emerald-500/40 p-6 rounded-2xl transition cursor-pointer shadow-lg space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400"><ArrowDownLeft className="w-6 h-6" /></div>
-                  <span className="text-2xl font-bold text-emerald-400">{stats.pendingDeposits}</span>
-                </div>
-                <h3 className="font-bold text-white text-base">Pending Deposits</h3>
-                <p className="text-xs text-slate-400">Incoming payments waiting for institutional credit approval.</p>
-              </div>
-
-              <div onClick={() => setActiveTab('withdrawals')} className="bg-slate-900/80 border border-slate-800 hover:border-rose-500/40 p-6 rounded-2xl transition cursor-pointer shadow-lg space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="p-3 rounded-xl bg-rose-500/10 text-rose-400"><ArrowUpRight className="w-6 h-6" /></div>
-                  <span className="text-2xl font-bold text-rose-400">{stats.pendingWithdrawals}</span>
-                </div>
-                <h3 className="font-bold text-white text-base">Withdrawals Queue</h3>
-                <p className="text-xs text-slate-400">Pending payouts to external client crypto wallets or banks.</p>
-              </div>
+          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-medium">Total Balance</span>
+              <DollarSign className="w-4 h-4 text-emerald-400" />
             </div>
-          )}
+            <div className="text-xl font-bold text-white">{formatCurrency(totalBalanceUSD, 'USD')}</div>
+          </div>
 
-          {/* TRADER DIRECTORY */}
-          {(activeTab === 'users' || activeTab === 'overview') && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/60 border border-slate-800/80 p-3 rounded-2xl">
-                <div className="relative w-full sm:w-80">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search trader by name or email..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <Filter className="w-4 h-4 text-slate-400" />
-                  <select
-                    value={kycFilter}
-                    onChange={(e) => setKycFilter(e.target.value)}
-                    className="bg-slate-950 border border-slate-800 text-xs rounded-xl px-3 py-2 text-slate-300 focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value="all">All KYC Statuses</option>
-                    <option value="approved">Approved Only</option>
-                    <option value="submitted">Pending / Submitted</option>
-                    <option value="rejected">Rejected</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Users Table */}
-              <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl overflow-hidden shadow-xl">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider">
-                      <tr>
-                        <th className="py-3.5 px-4">Trader Name</th>
-                        <th className="py-3.5 px-4">Balance</th>
-                        <th className="py-3.5 px-4">Deposited</th>
-                        <th className="py-3.5 px-4">KYC Status</th>
-                        <th className="py-3.5 px-4">Account Status</th>
-                        <th className="py-3.5 px-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {filteredUsers.length === 0 ? (
-                        <tr>
-                          <td colSpan="6" className="text-center py-12 text-slate-500">No traders found.</td>
-                        </tr>
-                      ) : (
-                        filteredUsers.map((u) => {
-                          const fullName = getDisplayName(u);
-                          const isPro = u.subscription?.plan === 'pro' || u.isPro;
-                          const userDep = Number(u.totalDeposits ?? u.totalDeposit ?? u.totalDeposited ?? 0);
-
-                          return (
-                            <tr key={u._id} className={`hover:bg-slate-800/30 transition group ${u.isBlocked ? 'bg-rose-950/10' : ''}`}>
-                              <td className="py-3.5 px-4">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold text-xs shrink-0 overflow-hidden shadow">
-                                    {u.avatar ? <img src={u.avatar} alt={fullName} className="w-full h-full object-cover" /> : fullName.charAt(0).toUpperCase()}
-                                  </div>
-                                  <div>
-                                    <div className="font-semibold text-white group-hover:text-indigo-300 transition flex items-center gap-1.5">
-                                      {fullName}
-                                      {isPro && <span className="p-0.5 rounded bg-indigo-500/20 text-indigo-400 text-[10px]"><Award className="w-3 h-3" /></span>}
-                                    </div>
-                                    <div className="text-[11px] text-slate-400">{u.email}</div>
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* Balance (Converted to User Currency) */}
-                              <td className="py-3.5 px-4 font-semibold text-emerald-400 font-mono">
-                                {formatCurrency(u.balance, u.currency)}
-                              </td>
-
-                              {/* Total Deposited (Converted to User Currency) */}
-                              <td className="py-3.5 px-4 text-slate-300 font-mono">
-                                {formatCurrency(userDep, u.currency)}
-                              </td>
-
-                              {/* KYC Status */}
-                              <td className="py-3.5 px-4">
-                                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
-                                  u.kycStatus === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
-                                  u.kycStatus === 'rejected' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' :
-                                  u.kycStatus === 'submitted' || u.kycStatus === 'pending' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
-                                  'bg-slate-800 text-slate-400 border border-slate-700'
-                                }`}>
-                                  {u.kycStatus || 'unverified'}
-                                </span>
-                              </td>
-
-                              {/* Account Controls Status */}
-                              <td className="py-3.5 px-4">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  {u.isBlocked ? (
-                                    <span className="text-[10px] font-bold text-rose-400 flex items-center gap-1"><Ban className="w-3 h-3" /> Blocked</span>
-                                  ) : (
-                                    <span className="text-[10px] font-bold text-emerald-400">Active</span>
-                                  )}
-                                  {u.withdrawalBlocked && (
-                                    <span className="text-[10px] font-bold text-amber-400 flex items-center gap-0.5">&bull; <Lock className="w-2.5 h-2.5" /> Frozen</span>
-                                  )}
-                                </div>
-                              </td>
-
-                              <td className="py-3.5 px-4 text-right">
-                                <button
-                                  onClick={() => { setSelectedUser(u); setModalOpen(true); }}
-                                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white text-xs font-semibold transition border border-slate-700/80"
-                                >
-                                  Manage
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-medium">Total Deposits</span>
+              <ArrowDownRight className="w-4 h-4 text-slate-300" />
             </div>
-          )}
+            <div className="text-xl font-bold text-slate-200">{formatCurrency(totalDepositsUSD, 'USD')}</div>
+          </div>
 
-          {/* KYC QUEUE TAB */}
-          {activeTab === 'kyc' && (
-            <AdminKYCView kycList={pendingKycList} onApprove={handleApproveKYC} onReject={handleRejectKYC} loading={loading} />
-          )}
-
-          {/* DEPOSITS QUEUE TAB */}
-          {activeTab === 'deposits' && (
-            <AdminDepositsView deposits={pendingDepositsList} onApprove={handleApproveDeposit} onReject={handleRejectDeposit} loading={loading} />
-          )}
-
-          {/* WITHDRAWALS QUEUE TAB */}
-          {activeTab === 'withdrawals' && (
-            <AdminWithdrawalsView withdrawals={pendingWithdrawalsList} onApprove={handleApproveWithdrawal} onReject={handleRejectWithdrawal} loading={loading} />
-          )}
-
-          {/* FEES TAB */}
-          {activeTab === 'fees' && (
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center space-y-4">
-              <Receipt className="w-12 h-12 text-indigo-400 mx-auto" />
-              <h2 className="text-xl font-bold text-white">Fee Management Center</h2>
-              <p className="text-sm text-slate-400 max-w-md mx-auto">
-                Open any trader from the User Directory and select the <strong>Fees</strong> tab to issue or mark fees as paid.
-              </p>
-              <button onClick={() => setActiveTab('users')} className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
-                Go to User Directory
-              </button>
+          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-medium">Pending Verifications</span>
+              <ShieldCheck className="w-4 h-4 text-amber-400" />
             </div>
-          )}
+            <div className="text-xl font-bold text-amber-400">{kycQueue.length}</div>
+          </div>
+        </div>
 
-          {/* BROADCAST TAB */}
-          {activeTab === 'broadcast' && (
-            <div className="max-w-2xl mx-auto bg-slate-900/80 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
-              <div className="flex items-center gap-3 pb-4 border-b border-slate-800">
-                <div className="p-3 rounded-xl bg-indigo-500/10 text-indigo-400"><Mail className="w-6 h-6" /></div>
-                <div>
-                  <h2 className="text-lg font-bold text-white">Institutional Email Broadcast</h2>
-                  <p className="text-xs text-slate-400">Send an official platform announcement to all registered traders.</p>
-                </div>
-              </div>
-
-              <form onSubmit={handleSendBroadcast} className="space-y-4">
+        {/* TAB 1: USER DIRECTORY */}
+        {activeTab === 'users' && (
+          <div className="space-y-4">
+            
+            {/* Search Filter Header */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#0d121f] border border-slate-800 p-3.5 rounded-xl">
+              <div className="relative w-full sm:w-80">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
-                  required
-                  value={broadcastSubject}
-                  onChange={(e) => setBroadcastSubject(e.target.value)}
-                  placeholder="Subject Line"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  placeholder="Search trader by name or email..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 bg-[#080b12] border border-slate-700/80 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
-                <textarea
-                  required
-                  rows={6}
-                  value={broadcastMessage}
-                  onChange={(e) => setBroadcastMessage(e.target.value)}
-                  placeholder="Official announcement body..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-indigo-500 resize-none"
-                />
-                <div className="pt-2 flex justify-end">
-                  <button type="submit" disabled={sendingBroadcast} className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition">
-                    {sendingBroadcast ? 'Sending...' : 'Dispatch Broadcast'}
-                  </button>
-                </div>
-              </form>
+              </div>
+              <span className="text-xs text-slate-400 self-start sm:self-center font-medium">
+                Showing {filteredUsers.length} of {users.length} traders
+              </span>
             </div>
-          )}
-        </main>
-      </div>
 
-      {/* Modal */}
-      {modalOpen && selectedUser && (
+            {/* Desktop User Table - Fixed 100% width, NO horizontal scroll */}
+            <div className="hidden md:block bg-[#0c101a] border border-slate-800 rounded-xl overflow-hidden shadow-lg">
+              <table className="w-full text-left text-xs border-collapse table-fixed">
+                <thead className="bg-[#080c14] border-b border-slate-800 text-slate-400 font-semibold uppercase text-[11px] tracking-wider">
+                  <tr>
+                    <th className="py-3 px-4 w-[28%]">Trader</th>
+                    <th className="py-3 px-3 w-[18%]">Balance & Profit</th>
+                    <th className="py-3 px-3 w-[16%]">Deposits</th>
+                    <th className="py-3 px-3 w-[18%]">Tier / Status</th>
+                    <th className="py-3 px-3 w-[10%]">Joined</th>
+                    <th className="py-3 px-4 w-[10%] text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {filteredUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-500">
+                        No traders match your search criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredUsers.map((u) => {
+                      const userCurr = u.currency || 'USD';
+                      const uName = (u.firstName || u.lastName)
+                        ? `${u.firstName || ''} ${u.lastName || ''}`.trim()
+                        : (u.name || 'Trader');
+                      const totalDep = u.totalDeposits ?? u.totalDeposit ?? u.totalDeposited ?? 0;
+
+                      return (
+                        <tr key={u._id} className="hover:bg-slate-800/40 transition">
+                          {/* Trader Profile */}
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-3 min-w-0">
+                              {u.avatar ? (
+                                <img
+                                  src={u.avatar}
+                                  alt={uName}
+                                  className="w-8 h-8 rounded-full object-cover border border-slate-700 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200 font-bold text-xs shrink-0">
+                                  {uName.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="font-semibold text-white truncate">{uName}</div>
+                                <div className="text-[11px] text-slate-400 truncate">{u.email}</div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Balance & Profit */}
+                          <td className="py-3 px-3">
+                            <div className="font-semibold text-white truncate">
+                              {formatCurrency(u.balance || 0, userCurr)}
+                            </div>
+                            <div className="text-[11px] font-medium text-emerald-400 truncate">
+                              P&L: {formatCurrency(u.totalProfit || 0, userCurr)}
+                            </div>
+                          </td>
+
+                          {/* Cumulative Deposits */}
+                          <td className="py-3 px-3">
+                            <div className="font-medium text-slate-200 truncate">
+                              {formatCurrency(totalDep, userCurr)}
+                            </div>
+                            <span className="text-[10px] text-slate-500">{userCurr}</span>
+                          </td>
+
+                          {/* Tier & Security Status */}
+                          <td className="py-3 px-3">
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                                {u.plan || 'BRONZE'}
+                              </span>
+                              {u.isPro && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                                  PRO
+                                </span>
+                              )}
+                              {u.isBlocked ? (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                  Blocked
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                  Active
+                                </span>
+                              )}
+                              {u.withdrawalBlocked && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                  Frozen
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Joined Date */}
+                          <td className="py-3 px-3 text-slate-400 text-[11px] truncate">
+                            {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A'}
+                          </td>
+
+                          {/* Action Button */}
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              onClick={() => setSelectedUser(u)}
+                              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium text-xs transition"
+                            >
+                              Manage
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Cards (Zero Horizontal Scroll) */}
+            <div className="md:hidden space-y-2.5">
+              {filteredUsers.length === 0 ? (
+                <div className="p-6 text-center text-slate-500 bg-[#0c101a] border border-slate-800 rounded-xl text-xs">
+                  No traders match your search criteria.
+                </div>
+              ) : (
+                filteredUsers.map((u) => {
+                  const userCurr = u.currency || 'USD';
+                  const uName = (u.firstName || u.lastName)
+                    ? `${u.firstName || ''} ${u.lastName || ''}`.trim()
+                    : (u.name || 'Trader');
+                  const totalDep = u.totalDeposits ?? u.totalDeposit ?? u.totalDeposited ?? 0;
+
+                  return (
+                    <div key={u._id} className="p-3.5 bg-[#0c101a] border border-slate-800 rounded-xl space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {u.avatar ? (
+                            <img src={u.avatar} alt={uName} className="w-8 h-8 rounded-full object-cover border border-slate-700 shrink-0" />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200 font-bold text-xs shrink-0">
+                              {uName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <h4 className="text-xs font-bold text-white truncate">{uName}</h4>
+                            <p className="text-[11px] text-slate-400 truncate">{u.email}</p>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => setSelectedUser(u)}
+                          className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium shrink-0"
+                        >
+                          Manage
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-800/80">
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Balance</span>
+                          <span className="font-bold text-white">{formatCurrency(u.balance || 0, userCurr)}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Deposits</span>
+                          <span className="font-semibold text-slate-200">{formatCurrency(totalDep, userCurr)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                          {u.plan || 'BRONZE'}
+                        </span>
+                        {u.isPro && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                            PRO
+                          </span>
+                        )}
+                        {u.isBlocked && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                            Suspended
+                          </span>
+                        )}
+                        {u.withdrawalBlocked && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            W-Frozen
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+          </div>
+        )}
+
+        {/* TAB 2: KYC QUEUE */}
+        {activeTab === 'kyc' && (
+          <KYCQueueView requests={kycQueue} onRefresh={fetchAdminData} />
+        )}
+
+        {/* TAB 3: DEPOSITS QUEUE */}
+        {activeTab === 'deposits' && (
+          <DepositsQueueView deposits={depositQueue} onRefresh={fetchAdminData} />
+        )}
+
+        {/* TAB 4: WITHDRAWALS QUEUE */}
+        {activeTab === 'withdrawals' && (
+          <WithdrawalsQueueView withdrawals={withdrawalQueue} onRefresh={fetchAdminData} />
+        )}
+
+        {/* TAB 5: BROADCAST EMAIL */}
+        {activeTab === 'broadcast' && (
+          <div className="max-w-2xl bg-[#0c101a] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Mail className="w-4 h-4 text-blue-400" /> Platform Email Broadcast
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Dispatches a verified email notification to all registered Quantyrex traders.
+              </p>
+            </div>
+
+            {emailFeedback && (
+              <div className={`p-3 rounded-lg text-xs font-medium border ${
+                emailFeedback.type === 'success'
+                  ? 'bg-emerald-950/40 text-emerald-300 border-emerald-900/50'
+                  : 'bg-rose-950/40 text-rose-300 border-rose-900/50'
+              }`}>
+                {emailFeedback.message}
+              </div>
+            )}
+
+            <form onSubmit={handleSendBroadcast} className="space-y-3">
+              <div>
+                <label className="text-xs text-slate-300 block mb-1 font-medium">Subject Line</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Scheduled System Upgrade Notification"
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  className="w-full bg-[#080b12] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-slate-300 block mb-1 font-medium">Message Body</label>
+                <textarea
+                  rows={6}
+                  placeholder="Write official broadcast notice..."
+                  value={emailBody}
+                  onChange={(e) => setEmailBody(e.target.value)}
+                  className="w-full bg-[#080b12] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={emailSending || !emailSubject || !emailBody}
+                className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg text-xs transition disabled:opacity-50"
+              >
+                {emailSending ? 'Dispatching Broadcast...' : 'Broadcast to All Traders'}
+              </button>
+            </form>
+          </div>
+        )}
+
+      </main>
+
+      {/* User Management Modal */}
+      {selectedUser && (
         <AdminUserModal
-          isOpen={modalOpen}
           user={selectedUser}
-          onClose={() => { setModalOpen(false); setSelectedUser(null); }}
-          onUserUpdated={fetchAllData}
+          onClose={() => setSelectedUser(null)}
+          onUpdate={fetchAdminData}
+          onRefreshUser={refreshCurrentUser}
         />
       )}
     </div>
