@@ -1339,8 +1339,8 @@ router.put('/users/:id/registration-fee/mark-paid', adminAuth, async (req, res) 
     ).select('-password');
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // Fire confirmation email (non-blocking)
-    sendEmail({
+    // Send confirmation email (awaited so Vercel doesn't freeze it)
+    await sendEmail({
       to: user.email,
       type: 'registrationFeePaid',
       name: user.firstName,
