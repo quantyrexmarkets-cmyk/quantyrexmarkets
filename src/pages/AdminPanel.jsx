@@ -26,6 +26,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-b
 
 export default function AdminPanel() {
   const [activeTab, setActiveTab] = useState('users');
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [users, setUsers] = useState([]);
   const [kycQueue, setKycQueue] = useState([]);
   const [depositQueue, setDepositQueue] = useState([]);
@@ -145,18 +146,18 @@ export default function AdminPanel() {
       <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        pendingKycCount={kycQueue.length}
-        pendingDepositsCount={depositQueue.length}
-        pendingWithdrawalsCount={withdrawalQueue.length}
+        mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stats={{ pendingKyc: kycQueue.length, pendingDeposits: depositQueue.length, pendingWithdrawals: withdrawalQueue.length, totalUsers: users.length }}
+        
+        
       />
 
       {/* Main Administrative Viewport */}
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
+      <main className="flex-1 min-w-0 lg:ml-72 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
         
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Executive Management</h1>
+            <div className="flex items-center gap-3"><button onClick={() => setMobileOpen(true)} className="lg:hidden p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200" aria-label="Open menu"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg></button><h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Executive Management</h1></div>
             <p className="text-xs text-slate-400 mt-1">Quantyrex Global Liquidity & Trader Administration</p>
           </div>
           <button

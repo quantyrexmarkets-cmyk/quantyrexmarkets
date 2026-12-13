@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { 
   LayoutDashboard, 
   Users, 
@@ -21,13 +21,10 @@ export default function AdminSidebar({
   setMobileOpen 
 }) {
   const navItems = [
-    { id: 'overview', label: 'Executive Dashboard', icon: LayoutDashboard },
     { id: 'users', label: 'User Directory', icon: Users, badge: stats.totalUsers || 0 },
     { id: 'deposits', label: 'Deposit Requests', icon: ArrowDownLeft, badge: stats.pendingDeposits || 0, badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
     { id: 'withdrawals', label: 'Withdrawal Approvals', icon: ArrowUpRight, badge: stats.pendingWithdrawals || 0, badgeColor: 'bg-rose-500/20 text-rose-400 border-rose-500/30' },
-    { id: 'trades', label: 'Live Trades & Bots', icon: TrendingUp },
     { id: 'kyc', label: 'KYC Verification', icon: ShieldCheck, badge: stats.pendingKyc || 0, badgeColor: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
-    { id: 'fees', label: 'Fee Center', icon: Receipt },
     { id: 'broadcast', label: 'Email Broadcast', icon: Mail },
   ];
 
