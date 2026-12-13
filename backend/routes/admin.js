@@ -252,7 +252,7 @@ router.delete('/withdrawals/:id', adminAuth, async (req, res) => {
 // Get all deposits
 router.get('/deposits', adminAuth, async (req, res) => {
   try {
-    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(deposits);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -275,7 +275,7 @@ router.delete('/deposits/:id', adminAuth, async (req, res) => {
 // Get all withdrawals
 router.get('/withdrawals', adminAuth, async (req, res) => {
   try {
-    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(withdrawals);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -325,7 +325,7 @@ router.delete('/users/:id/message', adminAuth, async (req, res) => {
 router.get('/trades', adminAuth, async (req, res) => {
   try {
     const Trade = require('../models/Trade');
-    const trades = await Trade.find().populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const trades = await Trade.find().populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(trades);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -379,7 +379,7 @@ router.delete('/withdrawals/:id', adminAuth, async (req, res) => {
 // Get all deposits
 router.get('/deposits', adminAuth, async (req, res) => {
   try {
-    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(deposits);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -512,7 +512,7 @@ router.delete('/deposits/:id', adminAuth, async (req, res) => {
 // Get all withdrawals
 router.get('/withdrawals', adminAuth, async (req, res) => {
   try {
-    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(withdrawals);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -562,7 +562,7 @@ router.delete('/users/:id/message', adminAuth, async (req, res) => {
 router.get('/trades', adminAuth, async (req, res) => {
   try {
     const Trade = require('../models/Trade');
-    const trades = await Trade.find().populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const trades = await Trade.find().populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(trades);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -616,7 +616,7 @@ router.delete('/withdrawals/:id', adminAuth, async (req, res) => {
 // Get all deposits
 router.get('/deposits', adminAuth, async (req, res) => {
   try {
-    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(deposits);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -736,7 +736,7 @@ router.delete('/deposits/:id', adminAuth, async (req, res) => {
 // Get all withdrawals
 router.get('/withdrawals', adminAuth, async (req, res) => {
   try {
-    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(withdrawals);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -1407,7 +1407,7 @@ router.get('/contacts', adminAuth, async (req, res) => {
 router.get('/bots/all', adminAuth, async (req, res) => {
   try {
     const Bot = require('../models/Bot');
-    const bots = await Bot.find().populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const bots = await Bot.find().populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(bots);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -1418,7 +1418,7 @@ router.get('/bots/all', adminAuth, async (req, res) => {
 router.get('/stakes/all', adminAuth, async (req, res) => {
   try {
     const Stake = require('../models/Stake');
-    const stakes = await Stake.find().populate('user', 'firstName lastName email').sort({ createdAt: -1 });
+    const stakes = await Stake.find().populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
     res.json(stakes);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });

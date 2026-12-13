@@ -14,8 +14,40 @@ import {
   ShieldCheck,
   UserCheck
 } from 'lucide-react';
+import { extractCurrencyCode, DEFAULT_RATES, CURRENCY_SYMBOLS } from '../../utils/currency';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
+
+let ratesCache = null;
+const loadRates = async () => {
+  if (ratesCache) return ratesCache;
+  try {
+    const r = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+    const d = await r.json();
+    if (d && d.rates) { ratesCache = d.rates; return ratesCache; }
+  } catch (e) {}
+  return DEFAULT_RATES;
+};
+
+const useRates = () => {
+  const [rates, setRates] = useState(DEFAULT_RATES);
+  useEffect(() => { loadRates().then(setRates); }, []);
+  return rates;
+};
+
+const userName = (u) => {
+  if (!u || typeof u !== 'object') return 'Unknown';
+  const n = ((u.firstName || '') + ' ' + (u.lastName || '')).trim();
+  return n || u.email || 'Unknown';
+};
+
+const money = (usd, rawCurrency, rates) => {
+  let code = extractCurrencyCode(rawCurrency);
+  if (!rates[code]) code = 'USD';
+  const n = (Number(usd) || 0) * (rates[code] || 1);
+  const sym = CURRENCY_SYMBOLS[code] || (code + ' ');
+  return { code, text: sym + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) };
+};
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('token') || localStorage.getItem('adminToken');
@@ -151,8 +183,12 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
               return (
                 <div key={user._id || user.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[#141c2e] transition-colors">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-slate-800 text-blue-400 font-semibold text-xs flex items-center justify-center shrink-0 border border-slate-700">
-                      {(user.firstName?.[0] || user.email?.[0] || 'U').toUpperCase()}
+                    <div className="w-10 h-10 rounded-full bg-slate-800 text-blue-400 font-semibold text-xs flex items-center justify-center shrink-0 border border-slate-700 overflow-hidden">
+                      {(user.avatar || user.kycData?.selfie) ? (
+                        <img src={user.avatar || user.kycData.selfie} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        (user.firstName?.[0] || user.email?.[0] || 'U').toUpperCase()
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -244,7 +280,8 @@ export function KYCQueueView({ onSelectUser, onRefresh }) {
 export function DepositsQueueView({ onSelectUser, onRefresh }) {
   const [deposits, setDeposits] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('pending'); // 'pending' | 'completed' | 'all'
+  const [filter, setFilter] = useState('pending'); // 'pending' | 'approved' | 'all'
+  const rates = useRates();
   const [actionLoading, setActionLoading] = useState(null);
 
   const fetchDeposits = async () => {
@@ -302,7 +339,7 @@ export function DepositsQueueView({ onSelectUser, onRefresh }) {
       {/* Header and Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          {['pending', 'completed', 'all'].map((f) => (
+          {['pending', 'approved', 'all'].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -344,11 +381,11 @@ export function DepositsQueueView({ onSelectUser, onRefresh }) {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-slate-100">
-                          ${Number(tx.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          {money(tx.amount, tx.user?.currency, rates).text}
                         </span>
-                        <span className="text-xs text-slate-400">({tx.currency || 'USD'})</span>
+                        {money(tx.amount, tx.user?.currency, rates).code !== 'USD' && (<span className="text-xs text-slate-500">{money(tx.amount, tx.user?.currency, rates).code} · ${Number(tx.amount || 0).toFixed(2)} USD</span>)}
                         <span className={`px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider font-semibold ${
-                          status === 'completed' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
+                          status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
                           status === 'pending' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
                           'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                         }`}>
@@ -356,7 +393,7 @@ export function DepositsQueueView({ onSelectUser, onRefresh }) {
                         </span>
                       </div>
                       <div className="text-xs text-slate-400 mt-0.5">
-                        User: <span className="text-slate-300 font-medium">{tx.userEmail || tx.email || tx.userId || 'Unknown'}</span>
+                        User: <span className="text-slate-300 font-medium">{userName(tx.user)}{tx.user?.email ? ' (' + tx.user.email + ')' : ''}</span>
                         {tx.method && <span className="ml-2 text-slate-500">• Via {tx.method}</span>}
                       </div>
                     </div>
@@ -366,7 +403,7 @@ export function DepositsQueueView({ onSelectUser, onRefresh }) {
                     {status === 'pending' && (
                       <>
                         <button
-                          onClick={() => handleStatusUpdate(tx._id || tx.id, 'completed')}
+                          onClick={() => handleStatusUpdate(tx._id || tx.id, 'approved')}
                           disabled={actionLoading === (tx._id || tx.id)}
                           className="px-3 py-1.5 bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-400 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition disabled:opacity-50"
                         >
@@ -398,7 +435,8 @@ export function DepositsQueueView({ onSelectUser, onRefresh }) {
 export function WithdrawalsQueueView({ onSelectUser, onRefresh }) {
   const [withdrawals, setWithdrawals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('pending'); // 'pending' | 'completed' | 'all'
+  const [filter, setFilter] = useState('pending'); // 'pending' | 'approved' | 'all'
+  const rates = useRates();
   const [actionLoading, setActionLoading] = useState(null);
 
   const fetchWithdrawals = async () => {
@@ -456,7 +494,7 @@ export function WithdrawalsQueueView({ onSelectUser, onRefresh }) {
       {/* Header and Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          {['pending', 'completed', 'all'].map((f) => (
+          {['pending', 'approved', 'all'].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -498,11 +536,11 @@ export function WithdrawalsQueueView({ onSelectUser, onRefresh }) {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-slate-100">
-                          ${Number(tx.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          {money(tx.amount, tx.user?.currency, rates).text}
                         </span>
-                        <span className="text-xs text-slate-400">({tx.currency || 'USD'})</span>
+                        {money(tx.amount, tx.user?.currency, rates).code !== 'USD' && (<span className="text-xs text-slate-500">{money(tx.amount, tx.user?.currency, rates).code} · ${Number(tx.amount || 0).toFixed(2)} USD</span>)}
                         <span className={`px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider font-semibold ${
-                          status === 'completed' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
+                          status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
                           status === 'pending' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
                           'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                         }`}>
@@ -510,8 +548,8 @@ export function WithdrawalsQueueView({ onSelectUser, onRefresh }) {
                         </span>
                       </div>
                       <div className="text-xs text-slate-400 mt-0.5">
-                        User: <span className="text-slate-300 font-medium">{tx.userEmail || tx.email || tx.userId || 'Unknown'}</span>
-                        {tx.destinationAddress && <span className="ml-2 text-slate-500 font-mono text-[11px] truncate max-w-xs">• To: {tx.destinationAddress}</span>}
+                        User: <span className="text-slate-300 font-medium">{userName(tx.user)}{tx.user?.email ? ' (' + tx.user.email + ')' : ''}</span>
+                        {tx.walletAddress && <span className="ml-2 text-slate-500 font-mono text-[11px] truncate max-w-xs">• To: {tx.walletAddress}</span>}
                       </div>
                     </div>
                   </div>
@@ -520,7 +558,7 @@ export function WithdrawalsQueueView({ onSelectUser, onRefresh }) {
                     {status === 'pending' && (
                       <>
                         <button
-                          onClick={() => handleStatusUpdate(tx._id || tx.id, 'completed')}
+                          onClick={() => handleStatusUpdate(tx._id || tx.id, 'approved')}
                           disabled={actionLoading === (tx._id || tx.id)}
                           className="px-3 py-1.5 bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-400 text-xs font-medium rounded-lg inline-flex items-center gap-1.5 transition disabled:opacity-50"
                         >
