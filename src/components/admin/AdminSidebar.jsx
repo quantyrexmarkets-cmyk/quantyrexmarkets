@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Users, 
@@ -20,6 +21,7 @@ export default function AdminSidebar({
   mobileOpen, 
   setMobileOpen 
 }) {
+  const navigate = useNavigate();
   const navItems = [
     { id: 'users', label: 'User Directory', icon: Users, badge: stats.totalUsers || 0 },
     { id: 'deposits', label: 'Deposit Requests', icon: ArrowDownLeft, badge: stats.pendingDeposits || 0, badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
@@ -95,6 +97,15 @@ export default function AdminSidebar({
             </button>
           );
         })}
+      </div>
+
+      <div className="px-3 pb-3">
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition"
+        >
+          <LayoutDashboard className="w-4 h-4" /> Back to User Dashboard
+        </button>
       </div>
 
       {/* Footer System Status */}
