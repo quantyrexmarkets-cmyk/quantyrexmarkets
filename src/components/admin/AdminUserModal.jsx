@@ -20,33 +20,16 @@ import {
   ArrowDownLeft,
   Layers
 } from 'lucide-react';
+import {
+  formatCurrency,
+  toUSD,
+  convertAmount,
+  getCurrencySymbol,
+  getCurrencyCode,
+  getRate
+} from '../../utils/currency';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
-
-export const getCurrencySymbol = (currency) => {
-  if (!currency) return '$';
-  const c = String(currency).toUpperCase();
-  if (c.includes('EUR') || c.includes('EURO')) return '€';
-  if (c.includes('GBP') || c.includes('POUND')) return '£';
-  if (c.includes('AUD')) return 'A$';
-  if (c.includes('CAD')) return 'C$';
-  if (c.includes('JPY') || c.includes('YEN')) return '¥';
-  if (c.includes('CHF')) return 'CHF ';
-  if (c.includes('NGN') || c.includes('NAIRA')) return '₦';
-  if (c.includes('ZAR') || c.includes('RAND')) return 'R';
-  if (c.includes('INR') || c.includes('RUPEE')) return '₹';
-  if (c.includes('BRL')) return 'R$';
-  return '$';
-};
-
-export const formatMoney = (amount, currency) => {
-  const sym = getCurrencySymbol(currency);
-  const formatted = Number(amount || 0).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-  return `${sym}${formatted}`;
-};
 
 export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated }) {
   if (!isOpen || !user) return null;
@@ -56,12 +39,14 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
 
-  // Inputs
+  // Financial inputs (entered in user's active currency)
   const [depositAmount, setDepositAmount] = useState('');
   const [totalDepositsInput, setTotalDepositsInput] = useState('');
   const [profitAmount, setProfitAmount] = useState('');
   const [balanceAdjustment, setBalanceAdjustment] = useState('');
-  const [minWithdrawalInput, setMinWithdrawalInput] = useState(user.minimumWithdrawal || 100);
+  const [minWithdrawalInput, setMinWithdrawalInput] = useState(
+    convertAmount(user.minimumWithdrawal || 100, user.currency)
+  );
   const [selectedPlan, setSelectedPlan] = useState(user.plan || 'BRONZE');
 
   // Fees & Messages
@@ -71,7 +56,10 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
   const [directMessageTitle, setDirectMessageTitle] = useState('');
   const [directMessageBody, setDirectMessageBody] = useState('');
 
+  const currCode = getCurrencyCode(currentUser.currency);
   const currSym = getCurrencySymbol(currentUser.currency);
+  const rate = getRate(currentUser.currency);
+
   const fullName = currentUser.firstName || currentUser.lastName
     ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim()
     : currentUser.name || currentUser.email?.split('@')[0] || 'Trader';
@@ -112,7 +100,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
       showNotify(`Withdrawals ${updated.withdrawalBlocked ? 'FROZEN' : 'ALLOWED'}`);
       if (onUserUpdated) onUserUpdated();
     } catch (err) {
-      showNotify(err.response?.data?.message || 'Failed to toggle withdrawal status', 'error');
+      showNotify('Failed to toggle withdrawal lock', 'error');
     } finally {
       setLoading(false);
     }
@@ -123,9 +111,10 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
     e.preventDefault();
     setLoading(true);
     try {
+      const usdValue = toUSD(minWithdrawalInput, currentUser.currency);
       const res = await axios.put(
         `${API_BASE}/admin/users/${currentUser._id}/minimum-withdrawal`,
-        { minimumWithdrawal: parseFloat(minWithdrawalInput) },
+        { minimumWithdrawal: usdValue },
         getAuthHeader()
       );
       if (res.data.user) setCurrentUser(res.data.user);
@@ -152,13 +141,13 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
       showNotify(`Account Tier set to ${selectedPlan}`);
       if (onUserUpdated) onUserUpdated();
     } catch (err) {
-      showNotify('Failed to update account tier', 'error');
+      showNotify('Failed to update tier', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  // Send Password Reset
+  // Password Reset Dispatch
   const handleSendPasswordReset = async () => {
     setLoading(true);
     try {
@@ -171,15 +160,16 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
     }
   };
 
-  // Deposit Credit
+  // Credit Deposit (converts input local amount to USD for database)
   const handleAddDeposit = async (e) => {
     e.preventDefault();
     if (!depositAmount || isNaN(depositAmount) || Number(depositAmount) <= 0) return;
     setLoading(true);
     try {
+      const usdAmount = toUSD(depositAmount, currentUser.currency);
       const res = await axios.post(
         `${API_BASE}/admin/users/${currentUser._id}/add-deposit`,
-        { amount: parseFloat(depositAmount) },
+        { amount: usdAmount },
         getAuthHeader()
       );
       if (res.data.user) setCurrentUser(res.data.user);
@@ -196,17 +186,18 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
   // Set / Reset Total Deposits
   const handleSetTotalDeposits = async (e, forcedZero = false) => {
     if (e) e.preventDefault();
-    const val = forcedZero ? 0 : parseFloat(totalDepositsInput);
-    if (isNaN(val) || val < 0) return;
+    const rawVal = forcedZero ? 0 : parseFloat(totalDepositsInput);
+    if (isNaN(rawVal) || rawVal < 0) return;
     setLoading(true);
     try {
+      const usdVal = forcedZero ? 0 : toUSD(rawVal, currentUser.currency);
       const res = await axios.put(
         `${API_BASE}/admin/users/${currentUser._id}/total-deposits`,
-        { totalDeposits: val },
+        { totalDeposits: usdVal },
         getAuthHeader()
       );
       if (res.data.user) setCurrentUser(res.data.user);
-      showNotify(`Total deposits set to ${currSym}${val.toLocaleString()}`);
+      showNotify(`Total deposits set to ${currSym}${rawVal.toLocaleString()}`);
       setTotalDepositsInput('');
       if (onUserUpdated) onUserUpdated();
     } catch (err) {
@@ -222,9 +213,10 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
     if (!profitAmount || isNaN(profitAmount)) return;
     setLoading(true);
     try {
+      const usdProfit = toUSD(profitAmount, currentUser.currency);
       const res = await axios.post(
         `${API_BASE}/admin/users/${currentUser._id}/profit`,
-        { amount: parseFloat(profitAmount) },
+        { amount: usdProfit },
         getAuthHeader()
       );
       if (res.data.user) setCurrentUser(res.data.user);
@@ -238,15 +230,16 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
     }
   };
 
-  // Balance Override
+  // Direct Balance Override
   const handleSetBalance = async (e) => {
     e.preventDefault();
     if (!balanceAdjustment || isNaN(balanceAdjustment)) return;
     setLoading(true);
     try {
+      const usdBalance = toUSD(balanceAdjustment, currentUser.currency);
       const res = await axios.put(
         `${API_BASE}/admin/users/${currentUser._id}/balance`,
-        { balance: parseFloat(balanceAdjustment) },
+        { balance: usdBalance },
         getAuthHeader()
       );
       if (res.data.user) setCurrentUser(res.data.user);
@@ -260,7 +253,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
     }
   };
 
-  // Clearance Code
+  // Clearance Code Generation
   const handleGenerateCode = async () => {
     setLoading(true);
     try {
@@ -280,7 +273,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
     }
   };
 
-  // Pro Subscription
+  // Pro Subscription Grant / Revoke
   const handleGrantPro = async (days = 365) => {
     setLoading(true);
     try {
@@ -323,11 +316,12 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
     if (!feeAmount || isNaN(feeAmount) || Number(feeAmount) <= 0) return;
     setLoading(true);
     try {
+      const usdFee = toUSD(feeAmount, currentUser.currency);
       const res = await axios.post(
         `${API_BASE}/admin/users/${currentUser._id}/fees`,
         {
           type: feeType,
-          amount: parseFloat(feeAmount),
+          amount: usdFee,
           description: feeDescription || feeType
         },
         getAuthHeader()
@@ -403,7 +397,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                   </span>
                 )}
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300">
-                  {currentUser.currency || 'USD'} ({currSym.trim()})
+                  {currCode} ({currSym.trim()}) {rate !== 1 && `(1 USD = ${rate} ${currCode})`}
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">{currentUser.email}</p>
@@ -441,30 +435,30 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
           </div>
         </div>
 
-        {/* Currency Financial Bar */}
+        {/* Currency Financial Bar (Converted to local currency) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-950/60 border-b border-slate-800 text-xs">
           <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
             <span className="text-slate-400 block mb-0.5">Portfolio Balance</span>
             <span className="text-base font-bold text-emerald-400 font-mono">
-              {formatMoney(currentUser.balance, currentUser.currency)}
+              {formatCurrency(currentUser.balance, currentUser.currency)}
             </span>
           </div>
           <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
             <span className="text-slate-400 block mb-0.5">Total Deposited</span>
             <span className="text-base font-bold text-white font-mono">
-              {formatMoney(userDep, currentUser.currency)}
+              {formatCurrency(userDep, currentUser.currency)}
             </span>
           </div>
           <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
             <span className="text-slate-400 block mb-0.5">Total Profit</span>
             <span className="text-base font-bold text-indigo-400 font-mono">
-              {formatMoney(currentUser.totalProfit || 0, currentUser.currency)}
+              {formatCurrency(currentUser.totalProfit || 0, currentUser.currency)}
             </span>
           </div>
           <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
             <span className="text-slate-400 block mb-0.5">Total Withdrawals</span>
             <span className="text-base font-bold text-rose-400 font-mono">
-              {formatMoney(currentUser.totalWithdrawals || 0, currentUser.currency)}
+              {formatCurrency(currentUser.totalWithdrawals || 0, currentUser.currency)}
             </span>
           </div>
         </div>
@@ -506,7 +500,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                     type="number"
                     step="any"
                     required
-                    placeholder={`Amount in ${currSym.trim()}`}
+                    placeholder={`Amount in ${currSym.trim()} (${currCode})`}
                     value={depositAmount}
                     onChange={(e) => setDepositAmount(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
@@ -526,7 +520,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                   <input
                     type="number"
                     step="any"
-                    placeholder={`New lifetime deposit (${currSym.trim()})`}
+                    placeholder={`New lifetime deposit in ${currSym.trim()}`}
                     value={totalDepositsInput}
                     onChange={(e) => setTotalDepositsInput(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
@@ -552,7 +546,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                     type="number"
                     step="any"
                     required
-                    placeholder={`Profit amount (${currSym.trim()})`}
+                    placeholder={`Profit amount in ${currSym.trim()}`}
                     value={profitAmount}
                     onChange={(e) => setProfitAmount(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
@@ -573,7 +567,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                     type="number"
                     step="any"
                     required
-                    placeholder={`Exact balance figure (${currSym.trim()})`}
+                    placeholder={`Exact balance in ${currSym.trim()}`}
                     value={balanceAdjustment}
                     onChange={(e) => setBalanceAdjustment(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
@@ -625,7 +619,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                       className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2 text-xs text-white"
                     />
                     <button type="submit" disabled={loading} className="w-full py-2 rounded-xl bg-slate-800 hover:bg-indigo-600 text-white font-semibold text-xs">
-                      Update Minimum Limit
+                      Update Minimum Limit ({currSym.trim()})
                     </button>
                   </form>
                 </div>
@@ -717,7 +711,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                     <option value="Currency Conversion Fee">Currency Conversion Fee</option>
                     <option value="Account Maintenance Fee">Account Maintenance Fee</option>
                   </select>
-                  <input type="number" step="any" required placeholder={`Fee Amount (${currSym.trim()})`} value={feeAmount} onChange={(e) => setFeeAmount(e.target.value)} className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono" />
+                  <input type="number" step="any" required placeholder={`Fee Amount in ${currSym.trim()}`} value={feeAmount} onChange={(e) => setFeeAmount(e.target.value)} className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono" />
                 </div>
                 <button type="submit" disabled={loading} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
                   Attach Fee
@@ -733,7 +727,7 @@ export default function AdminUserModal({ isOpen, user, onClose, onUserUpdated })
                     <div key={f._id} className="py-2 flex items-center justify-between text-xs border-b border-slate-800/60">
                       <div>
                         <span className="text-white font-medium">{f.type}</span>
-                        <div className="text-[11px] text-slate-400 font-mono">{formatMoney(f.amount, currentUser.currency)} &bull; {f.paid ? 'PAID' : 'PENDING'}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">{formatCurrency(f.amount, currentUser.currency)} &bull; {f.paid ? 'PAID' : 'PENDING'}</div>
                       </div>
                       {!f.paid && (
                         <button onClick={() => handleMarkFeePaid(f._id)} disabled={loading} className="px-3 py-1 bg-emerald-600 text-white rounded-lg text-[11px]">

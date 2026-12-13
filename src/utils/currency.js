@@ -1,14 +1,35 @@
-// Universal Currency Formatter & Helper for Quantyrex Markets
-export const USD_TO_INR_RATE = 87.0;
+﻿// Universal Currency Formatter & Helper for Quantyrex Markets
 
 export const CURRENCY_SYMBOLS = {
-  USD: "$", EUR: "€", GBP: "£", INR: "₹", NGN: "₦", JPY: "¥",
-  CNY: "¥", CAD: "C$", AUD: "A$", CHF: "CHF", ZAR: "R",
-  AED: "د.إ", SAR: "﷼", BRL: "R$", MXN: "Mex$", KES: "KSh",
-  GHS: "₵", UGX: "USh", TZS: "TSh", PKR: "₨", BDT: "৳",
-  PHP: "₱", IDR: "Rp", MYR: "RM", SGD: "S$", HKD: "HK$",
-  KRW: "₩", THB: "฿", VND: "₫", TRY: "₺", RUB: "₽",
-  EGP: "E£", NZD: "NZ$", SEK: "kr", NOK: "kr", DKK: "kr", PLN: "zł"
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  INR: "₹",
+  NGN: "₦",
+  JPY: "¥",
+  CNY: "¥",
+  CAD: "C$",
+  AUD: "A$",
+  CHF: "CHF ",
+  ZAR: "R",
+  AED: "AED ",
+  SAR: "SAR ",
+  BRL: "R$",
+  MXN: "Mex$",
+  KES: "KSh ",
+  GHS: "GH₵",
+  PHP: "₱",
+  IDR: "Rp",
+  MYR: "RM",
+  SGD: "S$",
+  HKD: "HK$",
+  KRW: "₩",
+  THB: "฿",
+  VND: "₫",
+  TRY: "₺",
+  RUB: "₽",
+  NZD: "NZ$",
+  PLN: "zł"
 };
 
 export const DEFAULT_RATES = {
@@ -33,20 +54,21 @@ export const DEFAULT_RATES = {
 export function extractCurrencyCode(raw) {
   if (!raw) return "USD";
   const str = String(raw).trim().toUpperCase();
-  if (str === "INR" || str === "₹" || str.includes("INR") || str.includes("₹") || str.includes("RUPEE")) return "INR";
-  if (str === "EUR" || str === "€" || str.includes("EUR") || str.includes("€") || str.includes("EURO")) return "EUR";
-  if (str === "GBP" || str === "£" || str.includes("GBP") || str.includes("£") || str.includes("POUND")) return "GBP";
-  if (str === "NGN" || str === "₦" || str.includes("NGN") || str.includes("₦") || str.includes("NAIRA")) return "NGN";
-  if (str === "CAD" || str.includes("CAD")) return "CAD";
-  if (str === "AUD" || str.includes("AUD")) return "AUD";
-  if (str === "JPY" || str === "¥" || str.includes("JPY")) return "JPY";
+  if (str.includes("EUR") || str.includes("EURO") || str.includes("€")) return "EUR";
+  if (str.includes("GBP") || str.includes("POUND") || str.includes("£")) return "GBP";
+  if (str.includes("INR") || str.includes("RUPEE") || str.includes("₹")) return "INR";
+  if (str.includes("NGN") || str.includes("NAIRA") || str.includes("₦")) return "NGN";
+  if (str.includes("CAD")) return "CAD";
+  if (str.includes("AUD")) return "AUD";
+  if (str.includes("JPY") || str.includes("YEN") || str.includes("¥")) return "JPY";
+  if (str.includes("CHF")) return "CHF";
+  if (str.includes("ZAR") || str.includes("RAND")) return "ZAR";
+  if (str.includes("AED")) return "AED";
+  if (str.includes("SAR")) return "SAR";
+  if (str.includes("BRL")) return "BRL";
   if (str.length === 3) return str;
   const m = str.match(/\b([A-Z]{3})\b/);
   return m ? m[1] : "USD";
-}
-
-export function isINR(currency) {
-  return extractCurrencyCode(currency) === "INR";
 }
 
 export function getCurrencyCode(currency = "USD") {
@@ -63,19 +85,11 @@ export function getRate(currency = "USD") {
   return DEFAULT_RATES[code] || 1;
 }
 
-export function toUSD(localAmount, currency = "USD") {
-  const num = parseFloat(String(localAmount).replace(/,/g, "")) || 0;
-  const rate = getRate(currency);
-  return num / rate;
-}
-
 export function convertAmount(amountInUSD, currency = "USD") {
   const num = parseFloat(amountInUSD) || 0;
   const code = extractCurrencyCode(currency);
   const rate = getRate(currency);
-  if (code === "INR") {
-    return Math.round(num * rate);
-  }
+  if (code === "INR") return Math.round(num * rate);
   const dec = (code === "JPY" || code === "VND" || code === "IDR" || code === "KRW") ? 0 : 2;
   return Number((num * rate).toFixed(dec));
 }
@@ -85,22 +99,19 @@ export function formatCurrency(amountInUSD, currency = "USD") {
   const code = extractCurrencyCode(currency);
   const symbol = getCurrencySymbol(currency);
   const rate = getRate(currency);
-
-  if (code === "INR") {
-    const inrAmount = Math.round(num * rate);
-    return "₹" + inrAmount.toLocaleString("en-IN");
-  }
-
   const converted = num * rate;
   const dec = (code === "JPY" || code === "VND" || code === "IDR" || code === "KRW") ? 0 : 2;
-
-  // Use standard en-US formatting with the exact currency symbol
-  const formattedNum = converted.toLocaleString("en-US", {
+  const formatted = converted.toLocaleString("en-US", {
     minimumFractionDigits: dec,
     maximumFractionDigits: dec
   });
+  return `${symbol}${formatted}`;
+}
 
-  return `${symbol}${formattedNum}`;
+export function toUSD(localAmount, currency = "USD") {
+  const num = parseFloat(String(localAmount).replace(/,/g, "")) || 0;
+  const rate = getRate(currency);
+  return num / rate;
 }
 
 export function formatAmountWithCode(amountInUSD, currency = "USD") {
@@ -113,7 +124,6 @@ export function formatAmountWithUSD(amountInUSD, currency = "USD") {
   return formatCurrency(amountInUSD, currency);
 }
 
-// Aliases for full backward compatibility
 export const formatAmount = formatCurrency;
 export const convertCurrency = formatCurrency;
 export const extractCode = extractCurrencyCode;

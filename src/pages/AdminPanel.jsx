@@ -21,7 +21,8 @@ import {
   Lock
 } from 'lucide-react';
 import AdminSidebar from '../components/admin/AdminSidebar';
-import AdminUserModal, { formatMoney } from '../components/admin/AdminUserModal';
+import AdminUserModal from '../components/admin/AdminUserModal';
+import { formatCurrency } from '../utils/currency';
 import {
   AdminKYCView,
   AdminDepositsView,
@@ -294,7 +295,7 @@ export default function AdminPanel() {
 
               <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase text-slate-400">Portfolio Assets</span>
+                  <span className="text-xs font-semibold uppercase text-slate-400">Platform AUM (USD)</span>
                   <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400"><Wallet className="w-4 h-4" /></div>
                 </div>
                 <div className="text-2xl font-black text-emerald-400">${stats.totalBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
@@ -302,7 +303,7 @@ export default function AdminPanel() {
 
               <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase text-slate-400">Total Deposited</span>
+                  <span className="text-xs font-semibold uppercase text-slate-400">Total Deposited (USD)</span>
                   <div className="p-2 rounded-xl bg-violet-500/10 text-violet-400"><TrendingUp className="w-4 h-4" /></div>
                 </div>
                 <div className="text-2xl font-black text-white">${stats.totalDeposited.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
@@ -422,14 +423,17 @@ export default function AdminPanel() {
                                 </div>
                               </td>
 
+                              {/* Balance (Converted to User Currency) */}
                               <td className="py-3.5 px-4 font-semibold text-emerald-400 font-mono">
-                                {formatMoney(u.balance, u.currency)}
+                                {formatCurrency(u.balance, u.currency)}
                               </td>
 
+                              {/* Total Deposited (Converted to User Currency) */}
                               <td className="py-3.5 px-4 text-slate-300 font-mono">
-                                {formatMoney(userDep, u.currency)}
+                                {formatCurrency(userDep, u.currency)}
                               </td>
 
+                              {/* KYC Status */}
                               <td className="py-3.5 px-4">
                                 <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                                   u.kycStatus === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
@@ -441,6 +445,7 @@ export default function AdminPanel() {
                                 </span>
                               </td>
 
+                              {/* Account Controls Status */}
                               <td className="py-3.5 px-4">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   {u.isBlocked ? (
