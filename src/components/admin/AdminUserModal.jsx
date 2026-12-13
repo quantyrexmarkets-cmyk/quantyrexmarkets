@@ -548,7 +548,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                 {/* Clearance Code / PIN */}
                 <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-300 block flex items-center justify-between">
-                    <span>Withdrawal Clearance Code</span>
+                    <span>6-Digit Clearance PIN</span>
                     {user.withdrawalCode && <span className="text-emerald-400 font-mono text-xs font-semibold">Active: {user.withdrawalCode}</span>}
                   </label>
                   <div className="flex gap-2">
