@@ -412,171 +412,37 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                 <div className="space-y-2">
                   <div className="flex gap-2">
                     <input
-                      type="number"
-                      step="any"
-                      placeholder={`e.g. 10000`}
-                      value={totalDepositsInput}
-                      onChange={(e) => setTotalDepositsInput(e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-                    />
-                    <button
-                      onClick={() => handleOverwriteTotalDeposits()}
-                      disabled={loading || totalDepositsInput === ''}
-                      className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg text-xs transition"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => handleOverwriteTotalDeposits(0)}
-                      disabled={loading}
-                      className="px-3 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 font-semibold rounded-lg text-xs transition"
-                      title="Reset Total Deposits to 0"
-                    >
-                      Reset (0)
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          )}
-
-          {/* TAB 2: SECURITY & CONTROLS */}
-          {activeTab === 'security' && (
-            <div className="space-y-4">
-              
-              {/* Account Restrictions Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                {/* Account Suspension */}
-                <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Ban className="w-4 h-4 text-red-400" /> Account Suspension
-                    </h4>
-                    <p className="text-xs text-slate-400 mt-1">
-                      {user.isBlocked ? 'Account is currently blocked and cannot trade.' : 'Account is active.'}
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleToggleBlock}
-                    disabled={loading}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
-                      user.isBlocked
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30'
-                        : 'bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30'
-                    }`}
-                  >
-                    {user.isBlocked ? 'Unblock Account' : 'Suspend Account'}
-                  </button>
-                </div>
-
-                {/* Freeze Withdrawals */}
-                <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Lock className="w-4 h-4 text-amber-400" /> Withdrawal Lock
-                    </h4>
-                    <p className="text-xs text-slate-400 mt-1">
-                      {user.withdrawalBlocked ? 'Withdrawal portal locked for this client.' : 'Withdrawals are currently permitted.'}
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleToggleWithdrawalBlock}
-                    disabled={loading}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
-                      user.withdrawalBlocked
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30'
-                        : 'bg-amber-500/20 text-amber-400 border border-amber-500/30 hover:bg-amber-500/30'
-                    }`}
-                  >
-                    {user.withdrawalBlocked ? 'Unlock Withdrawals' : 'Freeze Withdrawals'}
-                  </button>
-                </div>
-
-              </div>
-
-              {/* Investment Tier Selection */}
-              <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-300 block mb-2 flex items-center gap-2">
-                  <Award className="w-4 h-4 text-cyan-400" /> Investment Tier Plan
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-                  {['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'ELITE'].map((tier) => (
-                    <button
-                      key={tier}
-                      onClick={() => handleSetPlan(tier)}
-                      className={`p-2.5 rounded-lg text-xs font-bold border transition text-center ${
-                        (user.plan || 'BRONZE') === tier
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500 shadow-sm'
-                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      {tier}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Minimum Withdrawal & Clearance PIN */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                {/* Minimum Withdrawal */}
-                <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-300 block">
-                    Minimum Withdrawal Limit ({userCurrency})
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder={`e.g. 500`}
-                      value={minWithdrawalInput}
-                      onChange={(e) => setMinWithdrawalInput(e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
-                    />
-                    <button
-                      onClick={handleSetMinWithdrawal}
-                      disabled={loading}
-                      className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg text-xs transition"
-                    >
-                      Save Limit
-                    </button>
-                  </div>
-                </div>
-
-                {/* Clearance Code / PIN */}
-                <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-300 block flex items-center justify-between">
-                    <span>6-Digit Clearance PIN</span>
-                    {user.withdrawalCode && <span className="text-emerald-400 font-mono text-xs font-semibold">Active: {user.withdrawalCode}</span>}
-                  </label>
-                  <div className="flex gap-2">
-                    <input
                       type="text"
-                      placeholder="e.g. QX-94812"
+                      maxLength={6}
+                      inputMode="numeric"
+                      placeholder="123456"
                       value={withdrawalCodeInput}
-                      onChange={(e) => setWithdrawalCodeInput(e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 font-mono"
+                      onChange={(e) => setWithdrawalCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      className="w-28 bg-[#090d16] border border-slate-700/80 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono tracking-widest text-center"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawalCodeInput(Math.floor(100000 + Math.random() * 900000).toString())}
+                      className="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700"
+                    >
+                      Generate
+                    </button>
                     <button
                       onClick={handleSetWithdrawalCode}
-                      disabled={loading || !withdrawalCodeInput}
-                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg text-xs transition"
+                      disabled={loading || !withdrawalCodeInput || withdrawalCodeInput.length !== 6}
+                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg text-xs transition border border-slate-700 disabled:opacity-50"
                     >
-                      Set Code
+                      Set PIN
                     </button>
                     <button
                       onClick={handleSendWithdrawalCode}
                       disabled={loading}
-                      className="px-3 py-2 bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30 font-semibold rounded-lg text-xs transition"
-                      title="Send code via email"
+                      className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition"
                     >
                       Email PIN
                     </button>
                   </div>
                 </div>
-
               </div>
 
               {/* Password Reset Trigger */}
