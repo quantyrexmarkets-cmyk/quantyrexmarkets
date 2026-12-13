@@ -1,5 +1,5 @@
 ﻿import React, { useState } from 'react';
-import { formatCurrency, toUSD, convertAmount } from '../../utils/currency';
+import { formatCurrency, toUSD } from '../../utils/currency';
 import {
   X,
   User,
@@ -13,12 +13,9 @@ import {
   Sparkles,
   Check,
   AlertCircle,
-  RefreshCw,
   Key,
   Ban,
-  CheckCircle2,
-  Award,
-  AlertTriangle
+  Award
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
@@ -30,7 +27,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
-  // Input states
+  // Financial inputs
   const [balanceInput, setBalanceInput] = useState('');
   const [profitInput, setProfitInput] = useState('');
   const [depositCreditInput, setDepositCreditInput] = useState('');
@@ -68,7 +65,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     setTimeout(() => setFeedback({ type: '', message: '' }), 4000);
   };
 
-  // Helper for API calls
   const handleApiCall = async (url, method, body, successMsg) => {
     setLoading(true);
     try {
@@ -90,7 +86,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     }
   };
 
-  // Financial actions
+  // Financial Actions
   const handleSetBalance = () => {
     if (!balanceInput && balanceInput !== '0') return;
     const usdAmount = toUSD(parseFloat(balanceInput), userCurrency);
@@ -120,13 +116,13 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     setTotalDepositsInput('');
   };
 
-  // Security actions
+  // Security & Controls
   const handleToggleBlock = () => {
     handleApiCall(
       `${API_BASE_URL}/admin/users/${user._id}/block`,
       'PUT',
       {},
-      user.isBlocked ? 'Account unblocked' : 'Account suspended / blocked'
+      user.isBlocked ? 'Account unblocked' : 'Account suspended'
     );
   };
 
@@ -135,7 +131,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
       `${API_BASE_URL}/admin/users/${user._id}/withdrawal-block`,
       'PUT',
       {},
-      user.withdrawalBlocked ? 'Withdrawals unlocked' : 'Withdrawals frozen / locked'
+      user.withdrawalBlocked ? 'Withdrawals unlocked' : 'Withdrawals frozen'
     );
   };
 
@@ -156,14 +152,14 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   };
 
   const handleSendWithdrawalCode = () => {
-    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/send-withdrawal-code`, 'POST', {}, 'Clearance code dispatched via email');
+    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/send-withdrawal-code`, 'POST', {}, 'Clearance PIN dispatched via email');
   };
 
   const handleResetPassword = () => {
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/reset-password`, 'POST', {}, 'Password reset email sent');
   };
 
-  // Pro Subscription
+  // Quantyrex Pro
   const handleGrantPro = (days) => {
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/subscription/grant`, 'POST', { plan: 'pro', days }, `Quantyrex Pro granted for ${days} days`);
   };
@@ -204,87 +200,89 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-[#0c101a] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col text-slate-200">
         
-        {/* Top Header Card */}
-        <div className="p-5 sm:p-6 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between gap-4">
+        {/* Top Header */}
+        <div className="px-6 py-5 bg-[#090d16] border-b border-slate-800 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             {user.avatar ? (
               <img
                 src={user.avatar}
                 alt={fullName}
-                className="w-14 h-14 rounded-full object-cover border-2 border-cyan-500/40 shrink-0"
+                className="w-13 h-13 rounded-full object-cover border border-slate-700 shadow-inner shrink-0"
               />
             ) : (
-              <div className="w-14 h-14 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold text-xl shrink-0">
+              <div className="w-13 h-13 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200 font-bold text-lg shrink-0">
                 {fullName.charAt(0).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-bold text-white truncate">{fullName}</h2>
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-lg font-bold text-white tracking-tight truncate">{fullName}</h2>
+                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
                   {user.plan || 'BRONZE'}
                 </span>
                 {user.isBlocked && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
+                  <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
                     Suspended
                   </span>
                 )}
                 {user.withdrawalBlocked && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                  <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
                     Withdrawals Frozen
                   </span>
                 )}
               </div>
-              <p className="text-sm text-slate-400 truncate">{user.email}</p>
+              <p className="text-xs text-slate-400 truncate mt-0.5">{user.email}</p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-800 rounded-xl transition border border-slate-700/60 shrink-0"
+            className="p-2 text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition border border-slate-800 shrink-0"
             title="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Global Feedback Banner */}
+        {/* Feedback Alert */}
         {feedback.message && (
-          <div className={`px-6 py-2.5 text-sm flex items-center gap-2 font-medium ${
-            feedback.type === 'success' ? 'bg-emerald-500/10 text-emerald-400 border-b border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-b border-red-500/20'
+          <div className={`px-6 py-2.5 text-xs flex items-center gap-2 font-medium border-b ${
+            feedback.type === 'success' 
+              ? 'bg-emerald-950/40 text-emerald-300 border-emerald-900/50' 
+              : 'bg-rose-950/40 text-rose-300 border-rose-900/50'
           }`}>
             {feedback.type === 'success' ? <Check className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
             <span>{feedback.message}</span>
           </div>
         )}
 
-        {/* KPI Mini-Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-4 bg-slate-900/60 border-b border-slate-800 text-center text-xs">
-          <div className="p-2 rounded-lg bg-slate-950/40 border border-slate-800/60">
-            <span className="text-slate-400 block mb-0.5">Balance</span>
-            <span className="text-sm font-bold text-white">{formatCurrency(user.balance || 0, userCurrency)}</span>
+        {/* Key Metrics Ribbon */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-6 py-3.5 bg-[#090d16]/60 border-b border-slate-800/80 text-xs">
+          <div className="p-2.5 rounded-lg bg-[#111726]/80 border border-slate-800/70">
+            <span className="text-slate-400 block text-[11px] font-medium">Balance</span>
+            <span className="text-sm font-bold text-white mt-0.5 block">{formatCurrency(user.balance || 0, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-slate-950/40 border border-slate-800/60">
-            <span className="text-slate-400 block mb-0.5">Total Deposits</span>
-            <span className="text-sm font-bold text-emerald-400">{formatCurrency(totalDepositsVal, userCurrency)}</span>
+          <div className="p-2.5 rounded-lg bg-[#111726]/80 border border-slate-800/70">
+            <span className="text-slate-400 block text-[11px] font-medium">Total Deposits</span>
+            <span className="text-sm font-bold text-slate-200 mt-0.5 block">{formatCurrency(totalDepositsVal, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-slate-950/40 border border-slate-800/60">
-            <span className="text-slate-400 block mb-0.5">Total Profit</span>
-            <span className="text-sm font-bold text-cyan-400">{formatCurrency(user.totalProfit || 0, userCurrency)}</span>
+          <div className="p-2.5 rounded-lg bg-[#111726]/80 border border-slate-800/70">
+            <span className="text-slate-400 block text-[11px] font-medium">Total Profit</span>
+            <span className="text-sm font-bold text-emerald-400 mt-0.5 block">{formatCurrency(user.totalProfit || 0, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-slate-950/40 border border-slate-800/60">
-            <span className="text-slate-400 block mb-0.5">Native Currency</span>
-            <span className="text-sm font-bold text-amber-400">{userCurrency}</span>
+          <div className="p-2.5 rounded-lg bg-[#111726]/80 border border-slate-800/70">
+            <span className="text-slate-400 block text-[11px] font-medium">Native Currency</span>
+            <span className="text-sm font-bold text-slate-200 mt-0.5 block">{userCurrency}</span>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1 px-4 pt-3 pb-2 border-b border-slate-800 overflow-x-auto bg-slate-950/40 shrink-0">
+        <div className="flex items-center gap-1.5 px-6 pt-3 pb-2.5 border-b border-slate-800/80 overflow-x-auto bg-[#090d16]/30 shrink-0">
           {[
-            { id: 'financials', label: 'Financials & Balances', icon: DollarSign },
+            { id: 'financials', label: 'Financials & Balance', icon: DollarSign },
             { id: 'security', label: 'Security & Restrictions', icon: Shield },
             { id: 'fees', label: 'Fees & Invoices', icon: CreditCard },
             { id: 'pro', label: 'Quantyrex Pro', icon: Sparkles },
@@ -296,10 +294,10 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition border ${
                   isActive
-                    ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
+                    : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -309,19 +307,19 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
           })}
         </div>
 
-        {/* Tab Content Body (Scrollable) */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        {/* Content Body */}
+        <div className="p-6 overflow-y-auto space-y-5 flex-1">
           
           {/* TAB 1: FINANCIALS */}
           {activeTab === 'financials' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               
-              {/* Overwrite Balance */}
-              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between">
+              {/* Set Balance */}
+              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-4 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-300">Set Account Balance</label>
-                    <span className="text-xs text-slate-500">In {userCurrency}</span>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-slate-200">Set Account Balance</label>
+                    <span className="text-[11px] text-slate-400">In {userCurrency}</span>
                   </div>
                   <p className="text-xs text-slate-400 mb-3">Directly overwrite the client's current live balance.</p>
                 </div>
@@ -329,15 +327,15 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                   <input
                     type="number"
                     step="any"
-                    placeholder={`e.g. 5000 (${userCurrency})`}
+                    placeholder={`e.g. 5000`}
                     value={balanceInput}
                     onChange={(e) => setBalanceInput(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
                   />
                   <button
                     onClick={handleSetBalance}
                     disabled={loading || balanceInput === ''}
-                    className="w-full py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-semibold rounded-lg text-xs transition"
+                    className="w-full py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-medium rounded-lg text-xs transition"
                   >
                     Update Balance
                   </button>
@@ -345,27 +343,27 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
               </div>
 
               {/* Credit Profit */}
-              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between">
+              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-4 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-300">Credit Trade Profit</label>
-                    <span className="text-xs text-slate-500">In {userCurrency}</span>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-slate-200">Credit Trade Profit</label>
+                    <span className="text-[11px] text-slate-400">In {userCurrency}</span>
                   </div>
-                  <p className="text-xs text-slate-400 mb-3">Adds profit to balance and increments total profit metrics.</p>
+                  <p className="text-xs text-slate-400 mb-3">Increments balance and cumulative total profit.</p>
                 </div>
                 <div className="space-y-2">
                   <input
                     type="number"
                     step="any"
-                    placeholder={`e.g. 1250 (${userCurrency})`}
+                    placeholder={`e.g. 1200`}
                     value={profitInput}
                     onChange={(e) => setProfitInput(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
                   />
                   <button
                     onClick={handleCreditProfit}
                     disabled={loading || !profitInput}
-                    className="w-full py-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold rounded-lg text-xs transition"
+                    className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-medium rounded-lg text-xs transition"
                   >
                     Credit Profit
                   </button>
@@ -373,11 +371,11 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
               </div>
 
               {/* Record Deposit */}
-              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between">
+              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-4 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-300">Record Deposit</label>
-                    <span className="text-xs text-slate-500">In {userCurrency}</span>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-slate-200">Record Deposit</label>
+                    <span className="text-[11px] text-slate-400">In {userCurrency}</span>
                   </div>
                   <p className="text-xs text-slate-400 mb-3">Credits balance & increments cumulative deposit total.</p>
                 </div>
@@ -385,15 +383,15 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                   <input
                     type="number"
                     step="any"
-                    placeholder={`e.g. 2000 (${userCurrency})`}
+                    placeholder={`e.g. 2500`}
                     value={depositCreditInput}
                     onChange={(e) => setDepositCreditInput(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
                   />
                   <button
                     onClick={handleRecordDeposit}
                     disabled={loading || !depositCreditInput}
-                    className="w-full py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs transition"
+                    className="w-full py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white border border-slate-700 font-medium rounded-lg text-xs transition"
                   >
                     Credit as Deposit
                   </button>
@@ -401,43 +399,170 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
               </div>
 
               {/* Total Deposits Overwrite & Reset */}
-              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex flex-col justify-between">
+              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-4 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-300">Set Deposits (Overwrite)</label>
-                    <span className="text-xs text-slate-500">In {userCurrency}</span>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-slate-200">Set Deposits (Overwrite)</label>
+                    <span className="text-[11px] text-slate-400">In {userCurrency}</span>
                   </div>
-                  <p className="text-xs text-slate-400 mb-3">Directly overwrite the cumulative total deposits metric.</p>
+                  <p className="text-xs text-slate-400 mb-3">Directly overwrite cumulative total deposits metric.</p>
                 </div>
                 <div className="space-y-2">
                   <div className="flex gap-2">
                     <input
-                      type="text"
-                      maxLength={6}
-                      inputMode="numeric"
-                      placeholder="123456"
-                      value={withdrawalCodeInput}
-                      onChange={(e) => setWithdrawalCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className="w-28 bg-[#090d16] border border-slate-700/80 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono tracking-widest text-center"
+                      type="number"
+                      step="any"
+                      placeholder={`e.g. 10000`}
+                      value={totalDepositsInput}
+                      onChange={(e) => setTotalDepositsInput(e.target.value)}
+                      className="flex-1 bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
                     />
                     <button
-                      type="button"
-                      onClick={() => setWithdrawalCodeInput(Math.floor(100000 + Math.random() * 900000).toString())}
-                      className="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700"
+                      onClick={() => handleOverwriteTotalDeposits()}
+                      disabled={loading || totalDepositsInput === ''}
+                      className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition"
                     >
-                      Generate
+                      Save
                     </button>
                     <button
-                      onClick={handleSetWithdrawalCode}
-                      disabled={loading || !withdrawalCodeInput || withdrawalCodeInput.length !== 6}
-                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg text-xs transition border border-slate-700 disabled:opacity-50"
+                      onClick={() => handleOverwriteTotalDeposits(0)}
+                      disabled={loading}
+                      className="px-3 py-2 bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-800/60 font-medium rounded-lg text-xs transition"
+                      title="Reset deposits to 0"
                     >
-                      Set PIN
+                      Reset (0)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          )}
+
+          {/* TAB 2: SECURITY & RESTRICTIONS */}
+          {activeTab === 'security' && (
+            <div className="space-y-4">
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Suspension */}
+                <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-4">
+                  <div>
+                    <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Ban className="w-4 h-4 text-rose-400" /> Account Suspension
+                    </h4>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {user.isBlocked ? 'Account is currently suspended.' : 'Account is active and unrestricted.'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleToggleBlock}
+                    disabled={loading}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition shrink-0 ${
+                      user.isBlocked
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
+                        : 'bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20'
+                    }`}
+                  >
+                    {user.isBlocked ? 'Unblock Account' : 'Suspend Account'}
+                  </button>
+                </div>
+
+                {/* Freeze Withdrawals */}
+                <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-4">
+                  <div>
+                    <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Lock className="w-4 h-4 text-amber-400" /> Withdrawal Freeze
+                    </h4>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {user.withdrawalBlocked ? 'Withdrawal portal locked for this client.' : 'Withdrawals are currently active.'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleToggleWithdrawalBlock}
+                    disabled={loading}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition shrink-0 ${
+                      user.withdrawalBlocked
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
+                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20'
+                    }`}
+                  >
+                    {user.withdrawalBlocked ? 'Unlock Withdrawals' : 'Freeze Withdrawals'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Investment Tier Selection */}
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl">
+                <label className="text-xs font-semibold text-slate-300 block mb-2.5 flex items-center gap-2">
+                  <Award className="w-4 h-4 text-blue-400" /> Account Investment Tier
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                  {['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'ELITE'].map((tier) => (
+                    <button
+                      key={tier}
+                      onClick={() => handleSetPlan(tier)}
+                      className={`p-2.5 rounded-lg text-xs font-bold border transition text-center ${
+                        (user.plan || 'BRONZE') === tier
+                          ? 'bg-blue-600/20 text-blue-300 border-blue-500'
+                          : 'bg-[#090d16] border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800/60'
+                      }`}
+                    >
+                      {tier}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Minimum Withdrawal Limit & Clearance PIN */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-2">
+                  <label className="text-xs font-semibold text-slate-300 block">
+                    Minimum Withdrawal Limit ({userCurrency})
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder={`e.g. 500`}
+                      value={minWithdrawalInput}
+                      onChange={(e) => setMinWithdrawalInput(e.target.value)}
+                      className="flex-1 bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    />
+                    <button
+                      onClick={handleSetMinWithdrawal}
+                      disabled={loading}
+                      className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg text-xs transition border border-slate-700"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-2">
+                  <label className="text-xs font-semibold text-slate-300 block flex items-center justify-between">
+                    <span>Withdrawal Clearance Code</span>
+                    {user.withdrawalCode && <span className="text-slate-300 font-mono text-xs">Active: {user.withdrawalCode}</span>}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="e.g. QX-94812"
+                      value={withdrawalCodeInput}
+                      onChange={(e) => setWithdrawalCodeInput(e.target.value)}
+                      className="flex-1 bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono"
+                    />
+                    <button
+                      onClick={handleSetWithdrawalCode}
+                      disabled={loading || !withdrawalCodeInput}
+                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg text-xs transition border border-slate-700"
+                    >
+                      Set Code
                     </button>
                     <button
                       onClick={handleSendWithdrawalCode}
                       disabled={loading}
                       className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition"
+                      title="Dispatch PIN to trader via email"
                     >
                       Email PIN
                     </button>
@@ -445,18 +570,18 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                 </div>
               </div>
 
-              {/* Password Reset Trigger */}
-              <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl flex items-center justify-between gap-4">
+              {/* Password Reset */}
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-4">
                 <div>
-                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Key className="w-4 h-4 text-cyan-400" /> Password Reset Trigger
+                  <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                    <Key className="w-4 h-4 text-slate-400" /> Password Reset Trigger
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1">Dispatches an instant secure password reset email link to {user.email}.</p>
+                  <p className="text-xs text-slate-400 mt-1">Dispatches an instant secure reset link to {user.email}.</p>
                 </div>
                 <button
                   onClick={handleResetPassword}
                   disabled={loading}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl text-xs transition border border-slate-700/60"
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-xl text-xs transition border border-slate-700"
                 >
                   Send Reset Link
                 </button>
@@ -469,16 +594,15 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
           {activeTab === 'fees' && (
             <div className="space-y-4">
               
-              {/* Attach Fee Form */}
-              <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-3">
-                <h4 className="text-sm font-bold text-white">Attach Required Account Fee</h4>
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+                <h4 className="text-sm font-semibold text-white">Attach Required Account Fee</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Fee Category</label>
                     <select
                       value={feeType}
                       onChange={(e) => setFeeType(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                      className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                     >
                       <option value="Withdrawal Processing">Withdrawal Processing</option>
                       <option value="Commission">Commission</option>
@@ -497,50 +621,50 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                       placeholder={`e.g. 250`}
                       value={feeAmount}
                       onChange={(e) => setFeeAmount(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                      className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs text-slate-400 block mb-1">Custom Description / Reason</label>
+                  <label className="text-xs text-slate-400 block mb-1">Description / Memo</label>
                   <input
                     type="text"
-                    placeholder="e.g. International wire settlement clearance"
+                    placeholder="e.g. Required international wire settlement fee"
                     value={feeDescription}
                     onChange={(e) => setFeeDescription(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <button
                   onClick={handleAddFee}
                   disabled={loading || !feeAmount}
-                  className="w-full py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold rounded-lg text-xs transition disabled:opacity-50"
+                  className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition disabled:opacity-50"
                 >
                   Attach Fee to Trader Account
                 </button>
               </div>
 
-              {/* Active Fees Listing */}
+              {/* Fee List */}
               <div className="space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Attached Fees</h4>
+                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Attached Fees</h4>
                 {(!user.fees || user.fees.length === 0) ? (
-                  <p className="text-xs text-slate-500 p-4 bg-slate-950/40 rounded-xl border border-slate-800 text-center">
+                  <p className="text-xs text-slate-500 p-4 bg-[#101625]/50 rounded-xl border border-slate-800 text-center">
                     No active or outstanding fee requirements attached to this user.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {user.fees.map((fee, idx) => (
-                      <div key={fee._id || idx} className="p-3 bg-slate-950/60 border border-slate-800 rounded-xl flex items-center justify-between gap-4">
+                      <div key={fee._id || idx} className="p-3 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-4">
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-semibold text-white">{fee.type}</span>
-                            <span className="text-sm font-bold text-amber-400">{formatCurrency(fee.amount, userCurrency)}</span>
+                            <span className="text-sm font-bold text-slate-200">{formatCurrency(fee.amount, userCurrency)}</span>
                             {fee.paid ? (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400">PAID</span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">PAID</span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-400">UNPAID</span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">UNPAID</span>
                             )}
                           </div>
                           {fee.description && <p className="text-xs text-slate-400 mt-0.5">{fee.description}</p>}
@@ -550,7 +674,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                           <button
                             onClick={() => handleMarkFeePaid(fee._id)}
                             disabled={loading}
-                            className="px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-semibold transition shrink-0"
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition shrink-0"
                           >
                             Mark Paid
                           </button>
@@ -566,22 +690,22 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
 
           {/* TAB 4: QUANTYREX PRO */}
           {activeTab === 'pro' && (
-            <div className="p-5 bg-slate-950/60 border border-slate-800 rounded-xl space-y-4">
+            <div className="p-5 bg-[#101625] border border-slate-800 rounded-xl space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-cyan-400" /> Quantyrex Pro Membership Status
+                  <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-blue-400" /> Quantyrex Pro Membership Status
                   </h4>
                   <p className="text-xs text-slate-400 mt-1">
                     {user.isPro ? 'Client has an active Quantyrex Pro subscription.' : 'Client currently on standard tier.'}
                   </p>
                 </div>
                 {user.isPro ? (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
                     PRO ACTIVE
                   </span>
                 ) : (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700">
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
                     STANDARD
                   </span>
                 )}
@@ -591,21 +715,21 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
                 <button
                   onClick={() => handleGrantPro(365)}
                   disabled={loading}
-                  className="py-2.5 px-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs transition text-center"
+                  className="py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-xl text-xs transition text-center"
                 >
-                  Grant Pro (1 Year / 365d)
+                  Grant Pro (1 Year)
                 </button>
                 <button
                   onClick={() => handleGrantPro(30)}
                   disabled={loading}
-                  className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl text-xs transition text-center border border-slate-700"
+                  className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium rounded-xl text-xs transition text-center"
                 >
                   Grant Pro (30 Days)
                 </button>
                 <button
                   onClick={handleRevokePro}
                   disabled={loading}
-                  className="py-2.5 px-4 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 font-semibold rounded-xl text-xs transition text-center"
+                  className="py-2.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-medium rounded-xl text-xs transition text-center"
                 >
                   Revoke Pro
                 </button>
@@ -615,39 +739,39 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
 
           {/* TAB 5: DIRECT NOTIFICATION */}
           {activeTab === 'notify' && (
-            <div className="p-5 bg-slate-950/60 border border-slate-800 rounded-xl space-y-3">
-              <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                <Bell className="w-4 h-4 text-cyan-400" /> Send Notification to Trader Dashboard
+            <div className="p-5 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+              <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Bell className="w-4 h-4 text-blue-400" /> Send Notification to Trader Dashboard
               </h4>
               <p className="text-xs text-slate-400">
-                Pushes a direct priority alert into the trader's dashboard inbox.
+                Pushes a direct priority alert into the trader's dashboard notification center.
               </p>
 
               <div className="space-y-3 pt-1">
                 <div>
-                  <label className="text-xs text-slate-400 block mb-1">Subject / Header</label>
+                  <label className="text-xs text-slate-400 block mb-1">Subject</label>
                   <input
                     type="text"
                     placeholder="e.g. Account Clearance Update"
                     value={msgTitle}
                     onChange={(e) => setMsgTitle(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
                 <div>
                   <label className="text-xs text-slate-400 block mb-1">Message Content</label>
                   <textarea
                     rows={4}
-                    placeholder="Enter detailed message for the client..."
+                    placeholder="Enter message text for the trader..."
                     value={msgBody}
                     onChange={(e) => setMsgBody(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
                 <button
                   onClick={handleSendMessage}
                   disabled={loading || !msgTitle || !msgBody}
-                  className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs transition disabled:opacity-50"
+                  className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-xs transition disabled:opacity-50"
                 >
                   Dispatch Dashboard Notification
                 </button>
@@ -658,11 +782,11 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
-          <span>User ID: <span className="font-mono text-slate-400">{user._id}</span></span>
+        <div className="px-6 py-3.5 bg-[#090d16] border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <span>ID: <span className="font-mono text-slate-400">{user._id}</span></span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium transition"
+            className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium transition border border-slate-700"
           >
             Close
           </button>
