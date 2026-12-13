@@ -839,7 +839,13 @@ router.put('/withdrawals/:id', adminAuth, async (req, res) => {
 // Get all KYC submissions
 router.get('/kyc', adminAuth, async (req, res) => {
   try {
-    const users = await User.find({ kycStatus: { $in: ['submitted', 'approved', 'rejected'] } }).select('-password').sort({ createdAt: -1 });
+    const users = await User.find({
+      $or: [
+        { kycStatus: { $in: ['submitted', 'approved', 'rejected'] } },
+        { 'kycData.idFront': { $exists: true, $ne: '' } },
+        { 'kycData.selfie': { $exists: true, $ne: '' } }
+      ]
+    }).select('-password').sort({ 'kycData.submittedAt': -1, updatedAt: -1 });
     res.json(users);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });

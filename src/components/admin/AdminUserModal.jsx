@@ -1,4 +1,4 @@
-ï»¿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { 
   X, 
   Wallet, 
@@ -14,7 +14,8 @@ import {
   Plus, 
   CheckCircle2, 
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  User as UserIcon
 } from 'lucide-react';
 import api from '../../services/api';
 
@@ -38,6 +39,16 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
     setTimeout(() => setNotification(null), 4000);
   };
 
+  const getUserName = (u) => {
+    if (u.firstName && u.lastName) return `${u.firstName} ${u.lastName}`;
+    if (u.firstName) return u.firstName;
+    if (u.name) return u.name;
+    if (u.email) return u.email.split('@')[0];
+    return 'Trader Account';
+  };
+
+  const displayName = getUserName(user);
+
   const handleAddDeposit = async () => {
     if (!depositAmount || isNaN(depositAmount) || Number(depositAmount) <= 0) {
       showToast('Please enter a valid deposit amount', 'error');
@@ -48,7 +59,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
       const res = await api.post(`/admin/users/${user._id}/add-deposit`, {
         amount: Number(depositAmount)
       });
-      showToast(`Successfully recorded â‚¬${Number(depositAmount).toLocaleString()} deposit`);
+      showToast(`Successfully recorded €${Number(depositAmount).toLocaleString()} deposit`);
       setDepositAmount('');
       if (onUserUpdated) onUserUpdated(res.data.user || res.data);
     } catch (err) {
@@ -69,7 +80,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
       const res = await api.put(`/admin/users/${user._id}/total-deposits`, {
         totalDeposits: targetVal
       });
-      showToast(targetVal === 0 ? 'Total deposits reset to â‚¬0.00' : `Deposits set to â‚¬${targetVal.toLocaleString()}`);
+      showToast(targetVal === 0 ? 'Total deposits reset to €0.00' : `Deposits set to €${targetVal.toLocaleString()}`);
       setOverwriteDeposits('');
       if (onUserUpdated) onUserUpdated(res.data.user || res.data);
     } catch (err) {
@@ -89,7 +100,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
       const res = await api.post(`/admin/users/${user._id}/profit`, {
         profit: Number(profitAmount)
       });
-      showToast(`Profit updated to â‚¬${Number(profitAmount).toLocaleString()}`);
+      showToast(`Profit updated to €${Number(profitAmount).toLocaleString()}`);
       setProfitAmount('');
       if (onUserUpdated) onUserUpdated(res.data.user || res.data);
     } catch (err) {
@@ -181,7 +192,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
         amount: Number(feeAmount),
         description: feeDesc || `${feeType} Fee`
       });
-      showToast(`Added â‚¬${Number(feeAmount).toLocaleString()} ${feeType} fee`);
+      showToast(`Added €${Number(feeAmount).toLocaleString()} ${feeType} fee`);
       setFeeAmount('');
       setFeeDesc('');
       if (onUserUpdated) onUserUpdated(res.data.user || res.data);
@@ -219,8 +230,8 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-[#0D111A] border border-slate-800 rounded-3xl shadow-2xl overflow-hidden my-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif]">
+      <div className="relative w-full max-w-2xl bg-[#0D111A] border border-slate-800 rounded-3xl shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-150">
         
         {/* Toast Alert */}
         {notification && (
@@ -232,15 +243,23 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
           </div>
         )}
 
-        {/* Modal Header */}
+        {/* Modal Header with Avatar */}
         <div className="p-5 border-b border-slate-800/80 flex items-center justify-between bg-slate-950/40">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-400">
-              {(user.name || user.email || 'U').charAt(0).toUpperCase()}
-            </div>
+            {user.avatar ? (
+              <img 
+                src={user.avatar} 
+                alt={displayName} 
+                className="w-12 h-12 rounded-2xl object-cover ring-2 ring-indigo-500/30 shadow-lg"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 border border-indigo-400/20 flex items-center justify-center font-extrabold text-white text-base shadow-lg shadow-indigo-600/20">
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+            )}
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-extrabold text-white">{user.name || 'Anonymous User'}</h3>
+                <h3 className="text-base sm:text-lg font-black text-white">{displayName}</h3>
                 {user.isPro && <Crown className="w-4 h-4 text-amber-400" />}
               </div>
               <p className="text-xs text-slate-400 font-mono">{user.email}</p>
@@ -281,7 +300,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-5">
+        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-5 custom-scrollbar">
           
           {/* TAB 1: FINANCES */}
           {activeTab === 'finances' && (
@@ -289,15 +308,15 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
               <div className="grid grid-cols-3 gap-2.5 p-3 rounded-2xl bg-slate-950/60 border border-slate-800 text-center">
                 <div>
                   <p className="text-[10px] uppercase font-bold text-slate-500">Balance</p>
-                  <p className="text-sm font-mono font-bold text-white mt-0.5">â‚¬{Number(user.balance || 0).toLocaleString()}</p>
+                  <p className="text-sm font-mono font-bold text-white mt-0.5">€{Number(user.balance || 0).toLocaleString()}</p>
                 </div>
                 <div>
                   <p className="text-[10px] uppercase font-bold text-slate-500">Net Deposits</p>
-                  <p className="text-sm font-mono font-bold text-emerald-400 mt-0.5">â‚¬{Number(user.totalDeposits || 0).toLocaleString()}</p>
+                  <p className="text-sm font-mono font-bold text-emerald-400 mt-0.5">€{Number(user.totalDeposits || 0).toLocaleString()}</p>
                 </div>
                 <div>
                   <p className="text-[10px] uppercase font-bold text-slate-500">Profits</p>
-                  <p className="text-sm font-mono font-bold text-indigo-400 mt-0.5">â‚¬{Number(user.profit || 0).toLocaleString()}</p>
+                  <p className="text-sm font-mono font-bold text-indigo-400 mt-0.5">€{Number(user.profit || user.totalProfit || 0).toLocaleString()}</p>
                 </div>
               </div>
 
@@ -322,7 +341,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
                 </div>
               </div>
 
-              {/* Set or Reset Deposits */}
+              {/* Overwrite or Reset Deposits */}
               <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2.5">
                 <label className="text-xs font-bold text-slate-200 block">Set Total Deposits (or Reset)</label>
                 <div className="flex gap-2">
@@ -393,14 +412,14 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
                 <button
                   onClick={handleGenerateWithdrawalCode}
                   disabled={loading}
-                  className="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition"
+                  className="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow"
                 >
                   Generate New Code
                 </button>
                 <button
                   onClick={handleEmailWithdrawalCode}
                   disabled={loading || !user.withdrawalCode}
-                  className="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  className="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 shadow"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Email to User</span>
@@ -435,14 +454,14 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
                 <button
                   onClick={() => handleGrantPro(365)}
                   disabled={loading}
-                  className="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold text-xs transition"
+                  className="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold text-xs transition shadow"
                 >
                   Grant 1 Year (365d)
                 </button>
                 <button
                   onClick={() => handleGrantPro(30)}
                   disabled={loading}
-                  className="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition"
+                  className="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow"
                 >
                   Grant 30 Days
                 </button>
@@ -478,7 +497,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
                   </select>
                   <input
                     type="number"
-                    placeholder="Fee amount (â‚¬)"
+                    placeholder="Fee amount (€)"
                     value={feeAmount}
                     onChange={(e) => setFeeAmount(e.target.value)}
                     className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
@@ -519,7 +538,7 @@ export default function AdminUserModal({ user, onClose, onUserUpdated }) {
                             {fee.paid ? 'Paid' : 'Unpaid'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">â‚¬{Number(fee.amount).toLocaleString()} â€¢ {fee.description}</p>
+                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">€{Number(fee.amount).toLocaleString()} • {fee.description}</p>
                       </div>
                       <div className="flex items-center gap-1.5">
                         {!fee.paid && (
