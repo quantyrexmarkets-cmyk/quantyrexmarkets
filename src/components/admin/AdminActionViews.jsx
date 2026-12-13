@@ -250,7 +250,7 @@ export function DepositsQueueView({ onSelectUser, onRefresh }) {
   const fetchDeposits = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/admin/transactions?type=deposit`, {
+      const res = await fetch(`${API_BASE_URL}/admin/deposits`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
@@ -275,13 +275,13 @@ export function DepositsQueueView({ onSelectUser, onRefresh }) {
   const handleStatusUpdate = async (txId, newStatus) => {
     try {
       setActionLoading(txId);
-      const res = await fetch(`${API_BASE_URL}/admin/transactions/${txId}/status`, {
+      const res = await fetch(`${API_BASE_URL}/admin/deposits/${txId}`, {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify({ status: newStatus })
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok) {
         await fetchDeposits();
         if (onRefresh) onRefresh();
       }
@@ -404,7 +404,7 @@ export function WithdrawalsQueueView({ onSelectUser, onRefresh }) {
   const fetchWithdrawals = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/admin/transactions?type=withdrawal`, {
+      const res = await fetch(`${API_BASE_URL}/admin/withdrawals`, {
         headers: getAuthHeaders()
       });
       const data = await res.json();
@@ -429,13 +429,13 @@ export function WithdrawalsQueueView({ onSelectUser, onRefresh }) {
   const handleStatusUpdate = async (txId, newStatus) => {
     try {
       setActionLoading(txId);
-      const res = await fetch(`${API_BASE_URL}/admin/transactions/${txId}/status`, {
+      const res = await fetch(`${API_BASE_URL}/admin/withdrawals/${txId}`, {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify({ status: newStatus })
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok) {
         await fetchWithdrawals();
         if (onRefresh) onRefresh();
       }

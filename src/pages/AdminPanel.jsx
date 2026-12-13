@@ -146,7 +146,7 @@ export default function AdminPanel() {
       <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stats={{ pendingKyc: kycQueue.filter(u => u.kycStatus === 'submitted').length, pendingDeposits: depositQueue.length, pendingWithdrawals: withdrawalQueue.length, totalUsers: users.length }}
+        mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stats={{ pendingKyc: kycQueue.filter(u => u.kycStatus === 'submitted').length, pendingDeposits: depositQueue.filter(d => (d.status || 'pending') === 'pending').length, pendingWithdrawals: withdrawalQueue.filter(w => (w.status || 'pending') === 'pending').length, totalUsers: users.length }}
         
         
       />
