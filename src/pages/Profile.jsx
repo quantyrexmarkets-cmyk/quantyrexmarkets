@@ -207,8 +207,10 @@ export default function Profile() {
       formData.append('dob', form.dob);
       formData.append('currency', form.currency);
       if (avatarFile) formData.append('avatar', avatarFile);
-      const res = await updateProfile(formData);
-      if (res.user) {
+      const raw = await updateProfile(formData);
+      const res = raw?.data || raw;
+      if (res.user || res.success) {
+        if (res.user) updateUser(res.user);
         updateUser(res.user);
         setSuccess(true);
         setAvatarFile(null);
