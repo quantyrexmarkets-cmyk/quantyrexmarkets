@@ -121,7 +121,8 @@ export default function KYC() {
       formData.append('idBack', compBack);
       formData.append('selfie', compSelfie);
 
-      const res = await submitKyc(formData);
+      const raw = await submitKyc(formData);
+      const res = raw?.data || raw;
       if (res.message && !res.error) {
         setShowSuccess(true);
         setKycStatus('submitted');
