@@ -37,7 +37,7 @@ const kycUpload = (req, res, next) => {
   });
 };
 
-router.post('/', auth, kycUpload, submitKyc);
-router.get('/', auth, getKycStatus);
+router.post(['/', '/submit'], auth, kycUpload, submitKyc);
+router.get(['/', '/status'], auth, getKycStatus);
 
 module.exports = router;

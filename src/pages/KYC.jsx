@@ -129,7 +129,7 @@ export default function KYC() {
         setError(res.message || 'Submission failed. Please try again.');
       }
     } catch (err) {
-      setError('Network error. Please try again.');
+      setError("Error " + (err?.response?.status || "") + ": " + (err?.response?.data?.message || err?.message || JSON.stringify(err)));
     } finally {
       setSubmitting(false);
     }

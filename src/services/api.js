@@ -39,7 +39,7 @@ export const loginUser = (credentials) => api.post('/auth/login', credentials);
 export const register = (userData) => api.post('/auth/register', userData);
 export const registerUser = (userData) => api.post('/auth/register', userData);
 export const logout = () => api.post('/auth/logout');
-export const updateProfile = (data) => api.put('/auth/profile', data);
+export const updateProfile = async (data) => api.put('/auth/profile', await shrink(data), data instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 } : {});
 export const changePassword = (data) => api.put('/auth/password', data);
 export const forgotPassword = (email) => api.post('/auth/forgot-password', { email });
 export const resetPassword = (data) => api.post('/auth/reset-password', data);
@@ -99,8 +99,9 @@ export const getWallets = () => api.get('/wallet');
 
 // --- KYC ---
 export const getKycStatus = () => api.get('/kyc/status');
-export const submitKyc = (formData) => api.post('/kyc/submit', formData, {
-  headers: { 'Content-Type': 'multipart/form-data' }
+export const submitKyc = async (formData) => api.post('/kyc/submit', await shrink(formData), {
+  headers: { 'Content-Type': 'multipart/form-data' },
+  timeout: 120000
 });
 
 // --- NOTIFICATIONS & PUSH ---
@@ -118,3 +119,26 @@ export const getMarketOverview = () => api.get('/markets/overview');
 export const getCryptoPrices = () => api.get('/markets/crypto');
 
 export default api;
+
+async function shrink(data) {
+  if (!(data instanceof FormData)) return data;
+  const out = new FormData();
+  for (const [key, val] of data.entries()) {
+    let file = val;
+    if (val instanceof File && val.type.startsWith('image/')) {
+      try {
+        const img = await createImageBitmap(val);
+        const r = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * r);
+        c.height = Math.round(img.height * r);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8));
+        if (blob && blob.size < val.size)
+          file = new File([blob], val.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+      } catch {}
+    }
+    out.append(key, file);
+  }
+  return out;
+}
