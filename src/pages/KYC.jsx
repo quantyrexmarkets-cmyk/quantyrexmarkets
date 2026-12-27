@@ -87,7 +87,7 @@ export default function KYC() {
   const fetchStatus = async () => {
     setLoading(true);
     try {
-      const data = await getKycStatus();
+      const { data } = await getKycStatus();
       if (data && data.kycStatus) setKycStatus(data.kycStatus);
     } catch (err) {
       console.error('Failed to load KYC status:', err);
