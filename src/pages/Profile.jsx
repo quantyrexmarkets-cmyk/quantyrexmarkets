@@ -211,7 +211,6 @@ export default function Profile() {
       const res = raw?.data || raw;
       if (res.user || res.success) {
         if (res.user) updateUser(res.user);
-        updateUser(res.user);
         setSuccess(true);
         setAvatarFile(null);
         setAvatarPreview(null);

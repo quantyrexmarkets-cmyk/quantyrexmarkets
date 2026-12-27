@@ -39,7 +39,7 @@ export const loginUser = (credentials) => api.post('/auth/login', credentials);
 export const register = (userData) => api.post('/auth/register', userData);
 export const registerUser = (userData) => api.post('/auth/register', userData);
 export const logout = () => api.post('/auth/logout');
-export const updateProfile = async (data) => api.put('/auth/profile', await shrink(data), data instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 } : {});
+export const updateProfile = async (data) => api.put('/user/profile', await shrink(data), data instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 } : {});
 export const changePassword = (data) => api.put('/auth/password', data);
 export const forgotPassword = (email) => api.post('/auth/forgot-password', { email });
 export const resetPassword = (data) => api.post('/auth/reset-password', data);
