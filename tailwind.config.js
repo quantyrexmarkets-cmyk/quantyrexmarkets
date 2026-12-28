@@ -2,15 +2,14 @@
 export default {
   content: [
     "./index.html",
-    "./src/**/*.{js,ts,jsx,ax}",
+    "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
       colors: {
-        darkBg: '#0a0c12', // PrimeVest deep navy background
+        darkBg: '#0a0c12',
       }
     },
   },
   plugins: [],
 }
-
