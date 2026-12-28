@@ -1,22 +1,10 @@
-﻿import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { formatCurrency, toUSD } from '../../utils/currency';
 import {
-  X,
-  User,
-  Shield,
-  DollarSign,
-  Lock,
-  Unlock,
-  Mail,
-  Bell,
-  CreditCard,
-  Sparkles,
-  Check,
-  AlertCircle,
-  Key,
-  Ban,
-  Award,
-  RefreshCw
+  X, User, Shield, DollarSign, Lock, Unlock, Mail,
+  Bell, CreditCard, Sparkles, Check, AlertCircle,
+  Key, Ban, Award, RefreshCw, UserCheck, Clock, CheckCircle2,
+  Calendar, Smartphone
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
@@ -24,9 +12,19 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-b
 export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser }) {
   if (!user) return null;
 
-  const [activeTab, setActiveTab] = useState('financials');
+  const isActivated = user.isActivated !== false && user.status !== 'pending' && user.status !== 'suspended';
+  const [activeTab, setActiveTab] = useState(isActivated ? 'financials' : 'activation');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
+
+  // Lock background scrolling when modal is open on phone
+  useEffect(() => {
+    const originalStyle = window.getComputedStyle(document.body).overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalStyle;
+    };
+  }, []);
 
   // Financial inputs
   const [balanceInput, setBalanceInput] = useState('');
@@ -35,16 +33,14 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   const [totalDepositsInput, setTotalDepositsInput] = useState('');
   const [minWithdrawalInput, setMinWithdrawalInput] = useState(user.minimumWithdrawal ?? '');
   const [selectedPlan, setSelectedPlan] = useState(user.plan || 'BRONZE');
-  
-  // 6-digit numeric withdrawal PIN
+
+  // Withdrawal PIN
   const [withdrawalCodeInput, setWithdrawalCodeInput] = useState(user.withdrawalCode ? String(user.withdrawalCode) : '');
-  
-  // Fee state
+
+  // Fees & Notification
   const [feeType, setFeeType] = useState('Withdrawal Processing');
   const [feeAmount, setFeeAmount] = useState('');
   const [feeDescription, setFeeDescription] = useState('');
-
-  // Notification state
   const [msgTitle, setMsgTitle] = useState('');
   const [msgBody, setMsgBody] = useState('');
 
@@ -52,7 +48,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   const fullName = (user.firstName || user.lastName)
     ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
     : (user.name || 'Trader');
-
   const totalDepositsVal = user.totalDeposits ?? user.totalDeposit ?? user.totalDeposited ?? 0;
 
   const getHeaders = () => {
@@ -78,7 +73,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Action failed');
-      
+
       showFeedback('success', successMsg || 'Action completed successfully');
       if (onUpdate) onUpdate();
       if (onRefreshUser) onRefreshUser();
@@ -89,7 +84,56 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     }
   };
 
-  // Financial Actions
+  // Registration & Account Activation Handlers
+  const handleApproveActivation = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/status`,
+      'PUT',
+      { isActivated: true, status: 'active', isActive: true },
+      'Account activated & live trading approved!'
+    );
+  };
+
+  const handleSetPendingActivation = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/status`,
+      'PUT',
+      { isActivated: false, status: 'pending', isActive: false },
+      'Account status reverted to Pending Activation'
+    );
+  };
+
+  const handleApproveKyc = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/kyc`,
+      'PUT',
+      { kycStatus: 'verified', isKycVerified: true },
+      'KYC documents verified & approved'
+    );
+  };
+
+  const handleRejectKyc = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/kyc`,
+      'PUT',
+      { kycStatus: 'unverified', isKycVerified: false },
+      'KYC status reset to Unverified'
+    );
+  };
+
+  const handleSendWelcomeEmail = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/send-email`,
+      'POST',
+      {
+        subject: 'Your Quantyrex Trading Account is Activated',
+        message: `Hello ${fullName},\n\nYour registration has been reviewed and approved by Quantyrex Executive Management. Your account is now fully active for deposits, live market trading, and withdrawals.\n\nBest regards,\nQuantyrex Markets Team`
+      },
+      'Welcome & activation email dispatched'
+    );
+  };
+
+  // Financial Handlers
   const handleSetBalance = () => {
     if (!balanceInput && balanceInput !== '0') return;
     const usdAmount = toUSD(parseFloat(balanceInput), userCurrency);
@@ -119,7 +163,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     setTotalDepositsInput('');
   };
 
-  // Security & Restrictions
   const handleToggleBlock = () => {
     handleApiCall(
       `${API_BASE_URL}/admin/users/${user._id}/block`,
@@ -146,10 +189,9 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
 
   const handleSetPlan = (plan) => {
     setSelectedPlan(plan);
-    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/plan`, 'PUT', { plan }, `Investment tier updated to ${plan}`);
+    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/plan`, 'PUT', { plan }, `Tier updated to ${plan}`);
   };
 
-  // 6-digit numeric PIN
   const handleGenerateRandomPin = () => {
     const randomPin = Math.floor(100000 + Math.random() * 900000).toString();
     setWithdrawalCodeInput(randomPin);
@@ -176,7 +218,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/reset-password`, 'POST', {}, 'Password reset email sent');
   };
 
-  // Pro Subscription
   const handleGrantPro = (days) => {
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/subscription/grant`, 'POST', { plan: 'pro', days }, `Quantyrex Pro granted for ${days} days`);
   };
@@ -185,7 +226,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/subscription/revoke`, 'POST', {}, 'Quantyrex Pro revoked');
   };
 
-  // Fees
   const handleAddFee = () => {
     if (!feeAmount) return;
     const usdAmount = toUSD(parseFloat(feeAmount), userCurrency);
@@ -203,7 +243,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/fees/${feeId}/paid`, 'PUT', {}, 'Fee marked as paid');
   };
 
-  // Notification
   const handleSendMessage = () => {
     if (!msgTitle || !msgBody) return;
     handleApiCall(
@@ -215,44 +254,35 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     setMsgTitle('');
     setMsgBody('');
   };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/85 backdrop-blur-sm overflow-hidden">
-      {/* Explicit height & min-h-0 prevents mobile flex collapse */}
-      <div className="relative w-full max-w-2xl bg-[#0c101a] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden h-[90vh] max-h-[820px] flex flex-col text-slate-200">
-        
-        {/* Header */}
-        <div className="px-5 py-4 bg-[#090d16] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-[#070a10] sm:p-4 sm:bg-black/80 sm:backdrop-blur-md sm:flex sm:items-center sm:justify-center overflow-hidden overscroll-contain">
+      
+      {/* Full-screen on mobile, structured card on desktop */}
+      <div className="relative w-full h-full sm:h-[92vh] sm:max-h-[850px] sm:max-w-4xl bg-[#0c101a] border-0 sm:border sm:border-slate-800 sm:rounded-2xl shadow-2xl flex flex-col text-slate-200 overflow-hidden">
+
+        {/* Modal Top Header (Solid Background - No Overlap) */}
+        <div className="px-4 sm:px-6 py-3.5 bg-[#090d16] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            {user.avatar ? (
-              <img
-                src={user.avatar}
-                alt={fullName}
-                className="w-11 h-11 rounded-full object-cover border border-slate-700 shrink-0"
-              />
-            ) : (
-              <div className="w-11 h-11 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200 font-bold text-base shrink-0">
-                {fullName.charAt(0).toUpperCase()}
-              </div>
-            )}
+            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 border border-slate-700 flex items-center justify-center text-white font-bold text-sm shrink-0">
+              {fullName.charAt(0).toUpperCase()}
+            </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base font-bold text-white tracking-tight truncate">{fullName}</h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-                  {user.plan || 'BRONZE'}
+                <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">{fullName}</h2>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                  isActivated
+                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                    : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                }`}>
+                  {isActivated ? 'Active' : 'Pending Activation'}
                 </span>
                 {user.isBlocked && (
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">
                     Suspended
                   </span>
                 )}
-                {user.withdrawalBlocked && (
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                    Withdrawals Frozen
-                  </span>
-                )}
               </div>
-              <p className="text-xs text-slate-400 truncate mt-0.5">{user.email}</p>
+              <p className="text-xs text-slate-400 font-mono truncate">{user.email}</p>
             </div>
           </div>
 
@@ -265,46 +295,47 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
           </button>
         </div>
 
-        {/* Feedback Alert */}
+        {/* Feedback Alert Bar */}
         {feedback.message && (
-          <div className={`px-5 py-2 text-xs flex items-center gap-2 font-medium border-b shrink-0 ${
-            feedback.type === 'success' 
-              ? 'bg-emerald-950/40 text-emerald-300 border-emerald-900/50' 
-              : 'bg-rose-950/40 text-rose-300 border-rose-900/50'
+          <div className={`px-4 sm:px-6 py-2.5 text-xs flex items-center gap-2 font-bold border-b shrink-0 ${
+            feedback.type === 'success'
+              ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800'
+              : 'bg-rose-950/80 text-rose-300 border-rose-800'
           }`}>
-            {feedback.type === 'success' ? <Check className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+            {feedback.type === 'success' ? <Check className="w-4 h-4 shrink-0 text-emerald-400" /> : <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />}
             <span>{feedback.message}</span>
           </div>
         )}
 
-        {/* Metrics Ribbon */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-5 py-3 bg-[#090d16]/60 border-b border-slate-800/80 text-xs shrink-0">
-          <div className="p-2 rounded-lg bg-[#111726]/80 border border-slate-800/70">
+        {/* Global Financial Ribbon */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 sm:px-6 py-2.5 bg-[#090d16]/80 border-b border-slate-800/80 text-xs shrink-0">
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
             <span className="text-slate-400 block text-[10px] font-medium">Balance</span>
             <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block truncate">{formatCurrency(user.balance || 0, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-[#111726]/80 border border-slate-800/70">
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
             <span className="text-slate-400 block text-[10px] font-medium">Total Deposits</span>
             <span className="text-xs sm:text-sm font-bold text-slate-200 mt-0.5 block truncate">{formatCurrency(totalDepositsVal, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-[#111726]/80 border border-slate-800/70">
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
             <span className="text-slate-400 block text-[10px] font-medium">Total Profit</span>
             <span className="text-xs sm:text-sm font-bold text-emerald-400 mt-0.5 block truncate">{formatCurrency(user.totalProfit || 0, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-[#111726]/80 border border-slate-800/70">
-            <span className="text-slate-400 block text-[10px] font-medium">Native Currency</span>
-            <span className="text-xs sm:text-sm font-bold text-slate-200 mt-0.5 block truncate">{userCurrency}</span>
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
+            <span className="text-slate-400 block text-[10px] font-medium">Currency & Plan</span>
+            <span className="text-xs sm:text-sm font-bold text-indigo-400 mt-0.5 block truncate">{userCurrency} • {user.plan || 'BRONZE'}</span>
           </div>
         </div>
 
-        {/* Navigation Tabs - Wrapping cleanly without horizontal scroll */}
-        <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 border-b border-slate-800/80 bg-[#090d16]/30 shrink-0">
+        {/* Navigation Tabs Bar */}
+        <div className="flex items-center gap-1.5 px-4 sm:px-6 py-2 border-b border-slate-800 bg-[#090d16]/50 shrink-0 overflow-x-auto">
           {[
-            { id: 'financials', label: 'Financials & Balance', icon: DollarSign },
-            { id: 'security', label: 'Security & Restrictions', icon: Shield },
-            { id: 'fees', label: 'Fees & Invoices', icon: CreditCard },
-            { id: 'pro', label: 'Quantyrex Pro', icon: Sparkles },
-            { id: 'notify', label: 'Direct Notification', icon: Bell }
+            { id: 'activation', label: 'Activation & KYC', icon: UserCheck, highlight: !isActivated },
+            { id: 'financials', label: 'Financials', icon: DollarSign },
+            { id: 'security', label: 'Security & PIN', icon: Shield },
+            { id: 'fees', label: 'Fees', icon: CreditCard },
+            { id: 'pro', label: 'Pro Tier', icon: Sparkles },
+            { id: 'notify', label: 'Alert Message', icon: Bell }
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -312,9 +343,11 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap border ${
                   isActive
-                    ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
+                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/30'
+                    : tab.highlight
+                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
                     : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                 }`}
               >
@@ -324,503 +357,329 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
             );
           })}
         </div>
-
-        {/* Content Body - min-h-0 prevents flex collapse, guaranteed visible and scrollable */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4">
+        {/* Isolated Scrollable Content Body */}
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4">
           
-          {/* TAB 1: FINANCIALS */}
-          {activeTab === 'financials' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              
-              {/* Set Balance */}
-              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-200">Set Account Balance</label>
-                    <span className="text-[10px] text-slate-400">In {userCurrency}</span>
+          {/* TAB 1: REGISTRATION & ACCOUNT ACTIVATION */}
+          {activeTab === 'activation' && (
+            <div className="space-y-4">
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <UserCheck className="w-4 h-4 text-indigo-400" /> Account Registration & Activation
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Control live trading access and approval for this client.</p>
                   </div>
-                  <p className="text-[11px] text-slate-400 mb-2.5">Directly overwrite the client's current balance.</p>
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
+                    isActivated
+                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                      : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                  }`}>
+                    {isActivated ? 'Status: Activated' : 'Status: Pending Activation'}
+                  </span>
                 </div>
-                <div className="space-y-2">
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder={`e.g. 5000`}
-                    value={balanceInput}
-                    onChange={(e) => setBalanceInput(e.target.value)}
-                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div className="p-3 bg-[#080b12] border border-slate-800 rounded-lg text-xs space-y-1">
+                    <span className="text-slate-400 block text-[10px] uppercase">Registered Date</span>
+                    <span className="font-semibold text-white">{user.createdAt ? new Date(user.createdAt).toLocaleString() : 'N/A'}</span>
+                  </div>
+                  <div className="p-3 bg-[#080b12] border border-slate-800 rounded-lg text-xs space-y-1">
+                    <span className="text-slate-400 block text-[10px] uppercase">KYC Verification</span>
+                    <span className={`font-semibold ${user.kycStatus === 'verified' || user.isKycVerified ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {user.kycStatus === 'verified' || user.isKycVerified ? 'Verified & Approved' : 'Unverified / Pending'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-2">
                   <button
-                    onClick={handleSetBalance}
-                    disabled={loading || balanceInput === ''}
-                    className="w-full py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-medium rounded-lg text-xs transition"
+                    onClick={handleApproveActivation}
+                    disabled={loading}
+                    className="flex-1 min-w-[180px] py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-emerald-600/20"
                   >
-                    Update Balance
+                    Activate & Approve Account
+                  </button>
+                  <button
+                    onClick={handleSetPendingActivation}
+                    disabled={loading}
+                    className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 font-bold rounded-xl text-xs transition"
+                  >
+                    Set to Pending Review
+                  </button>
+                  <button
+                    onClick={handleSendWelcomeEmail}
+                    disabled={loading}
+                    className="py-2.5 px-4 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 font-bold rounded-xl text-xs transition flex items-center gap-1.5"
+                  >
+                    <Mail className="w-3.5 h-3.5" /> Dispatch Activation Email
                   </button>
                 </div>
+              </div>
+
+              {/* KYC Review Section */}
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+                <h4 className="text-xs font-bold text-white flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-emerald-400" /> Identity / KYC Documentation
+                </h4>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleApproveKyc}
+                    disabled={loading}
+                    className="py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-bold transition"
+                  >
+                    Approve KYC Documents
+                  </button>
+                  <button
+                    onClick={handleRejectKyc}
+                    disabled={loading}
+                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-bold transition"
+                  >
+                    Reset KYC to Unverified
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: FINANCIALS */}
+          {activeTab === 'financials' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {/* Set Balance */}
+              <div className="bg-[#101625] border border-slate-800 rounded-xl p-3.5 space-y-2">
+                <span className="text-xs font-bold text-white">Overwrite Balance</span>
+                <input
+                  type="number"
+                  placeholder={`Amount in ${userCurrency}`}
+                  value={balanceInput}
+                  onChange={(e) => setBalanceInput(e.target.value)}
+                  className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  onClick={handleSetBalance}
+                  disabled={loading || (!balanceInput && balanceInput !== '0')}
+                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
+                >
+                  Set Main Balance
+                </button>
               </div>
 
               {/* Credit Profit */}
-              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-200">Credit Trade Profit</label>
-                    <span className="text-[10px] text-slate-400">In {userCurrency}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mb-2.5">Increments balance and cumulative total profit.</p>
-                </div>
-                <div className="space-y-2">
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder={`e.g. 1200`}
-                    value={profitInput}
-                    onChange={(e) => setProfitInput(e.target.value)}
-                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                  />
-                  <button
-                    onClick={handleCreditProfit}
-                    disabled={loading || !profitInput}
-                    className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-medium rounded-lg text-xs transition"
-                  >
-                    Credit Profit
-                  </button>
-                </div>
+              <div className="bg-[#101625] border border-slate-800 rounded-xl p-3.5 space-y-2">
+                <span className="text-xs font-bold text-white">Credit Trading Profit</span>
+                <input
+                  type="number"
+                  placeholder={`Amount in ${userCurrency}`}
+                  value={profitInput}
+                  onChange={(e) => setProfitInput(e.target.value)}
+                  className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  onClick={handleCreditProfit}
+                  disabled={loading || !profitInput}
+                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs transition"
+                >
+                  Credit Profit
+                </button>
               </div>
 
               {/* Record Deposit */}
-              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-200">Record Deposit</label>
-                    <span className="text-[10px] text-slate-400">In {userCurrency}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mb-2.5">Credits balance & increments total deposits.</p>
-                </div>
-                <div className="space-y-2">
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder={`e.g. 2500`}
-                    value={depositCreditInput}
-                    onChange={(e) => setDepositCreditInput(e.target.value)}
-                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
+              <div className="bg-[#101625] border border-slate-800 rounded-xl p-3.5 space-y-2">
+                <span className="text-xs font-bold text-white">Add Deposit Record</span>
+                <input
+                  type="number"
+                  placeholder={`Amount in ${userCurrency}`}
+                  value={depositCreditInput}
+                  onChange={(e) => setDepositCreditInput(e.target.value)}
+                  className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  onClick={handleRecordDeposit}
+                  disabled={loading || !depositCreditInput}
+                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
+                >
+                  Record Deposit
+                </button>
+              </div>
+
+              {/* Reset Deposits */}
+              <div className="bg-[#101625] border border-slate-800 rounded-xl p-3.5 space-y-2">
+                <span className="text-xs font-bold text-white">Total Cumulative Deposits</span>
+                <input
+                  type="number"
+                  placeholder={`Overwrite total in ${userCurrency}`}
+                  value={totalDepositsInput}
+                  onChange={(e) => setTotalDepositsInput(e.target.value)}
+                  className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <div className="flex gap-2">
                   <button
-                    onClick={handleRecordDeposit}
-                    disabled={loading || !depositCreditInput}
-                    className="w-full py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white border border-slate-700 font-medium rounded-lg text-xs transition"
+                    onClick={() => handleOverwriteTotalDeposits()}
+                    disabled={loading || !totalDepositsInput}
+                    className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-lg text-xs transition border border-slate-700"
                   >
-                    Credit as Deposit
+                    Set Total
+                  </button>
+                  <button
+                    onClick={() => handleOverwriteTotalDeposits(0)}
+                    disabled={loading}
+                    className="py-2 px-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-bold rounded-lg text-xs transition"
+                  >
+                    Reset (0)
                   </button>
                 </div>
               </div>
-
-              {/* Total Deposits Overwrite & Reset */}
-              <div className="bg-[#101625] border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-200">Set Deposits (Overwrite)</label>
-                    <span className="text-[10px] text-slate-400">In {userCurrency}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mb-2.5">Directly overwrite cumulative total deposits.</p>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder={`e.g. 10000`}
-                      value={totalDepositsInput}
-                      onChange={(e) => setTotalDepositsInput(e.target.value)}
-                      className="flex-1 bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                    />
-                    <button
-                      onClick={() => handleOverwriteTotalDeposits()}
-                      disabled={loading || totalDepositsInput === ''}
-                      className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => handleOverwriteTotalDeposits(0)}
-                      disabled={loading}
-                      className="px-2.5 py-2 bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-800/60 font-medium rounded-lg text-xs transition"
-                      title="Reset deposits to 0"
-                    >
-                      Reset (0)
-                    </button>
-                  </div>
-                </div>
-              </div>
-
             </div>
           )}
 
-          {/* TAB 2: SECURITY & RESTRICTIONS */}
+          {/* TAB 3: SECURITY & RESTRICTIONS */}
           {activeTab === 'security' && (
             <div className="space-y-3.5">
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {/* Suspension */}
-                <div className="p-3.5 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-3">
-                  <div>
-                    <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Ban className="w-3.5 h-3.5 text-rose-400" /> Account Suspension
-                    </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      {user.isBlocked ? 'Account is currently suspended.' : 'Account is active and unrestricted.'}
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleToggleBlock}
-                    disabled={loading}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition shrink-0 ${
-                      user.isBlocked
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
-                        : 'bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20'
-                    }`}
-                  >
-                    {user.isBlocked ? 'Unblock' : 'Suspend'}
-                  </button>
-                </div>
-
-                {/* Freeze Withdrawals */}
-                <div className="p-3.5 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-3">
-                  <div>
-                    <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-amber-400" /> Withdrawal Freeze
-                    </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      {user.withdrawalBlocked ? 'Withdrawal portal is locked.' : 'Withdrawals are currently active.'}
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleToggleWithdrawalBlock}
-                    disabled={loading}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition shrink-0 ${
-                      user.withdrawalBlocked
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
-                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20'
-                    }`}
-                  >
-                    {user.withdrawalBlocked ? 'Unlock' : 'Freeze'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Investment Tier Selection */}
-              <div className="p-3.5 bg-[#101625] border border-slate-800 rounded-xl">
-                <label className="text-xs font-semibold text-slate-300 block mb-2 flex items-center gap-1.5">
-                  <Award className="w-3.5 h-3.5 text-blue-400" /> Account Investment Tier
-                </label>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                  {['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'ELITE'].map((tier) => (
-                    <button
-                      key={tier}
-                      onClick={() => handleSetPlan(tier)}
-                      className={`p-2 rounded-lg text-[11px] font-bold border transition text-center ${
-                        (user.plan || 'BRONZE') === tier
-                          ? 'bg-blue-600/20 text-blue-300 border-blue-500'
-                          : 'bg-[#090d16] border-slate-800 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {tier}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Minimum Limit & Direct 6-Digit Numeric PIN */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div className="p-3.5 bg-[#101625] border border-slate-800 rounded-xl space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300 block">
-                    Minimum Withdrawal ({userCurrency})
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder={`e.g. 500`}
-                      value={minWithdrawalInput}
-                      onChange={(e) => setMinWithdrawalInput(e.target.value)}
-                      className="flex-1 bg-[#090d16] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                    />
-                    <button
-                      onClick={handleSetMinWithdrawal}
-                      disabled={loading}
-                      className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg text-xs transition border border-slate-700"
-                    >
-                      Save
-                    </button>
-                  </div>
-                </div>
-
-                {/* 6-Digit PIN - Numeric Only with 1-Click Generator */}
-                <div className="p-3.5 bg-[#101625] border border-slate-800 rounded-xl space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300 block flex items-center justify-between">
-                    <span>6-Digit Clearance PIN</span>
-                    {user.withdrawalCode && (
-                      <span className="text-emerald-400 font-mono text-xs font-bold tracking-wider">
-                        Active: {user.withdrawalCode}
-                      </span>
-                    )}
-                  </label>
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      maxLength={6}
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      placeholder="123456"
-                      value={withdrawalCodeInput}
-                      onChange={(e) => setWithdrawalCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      className="w-24 bg-[#090d16] border border-slate-700/80 rounded-lg px-2 py-2 text-xs text-white focus:outline-none focus:border-blue-500 font-mono tracking-widest text-center"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleGenerateRandomPin}
-                      className="px-2 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700"
-                      title="Generate random 6-digit PIN"
-                    >
-                      Generate
-                    </button>
-                    <button
-                      onClick={handleSetWithdrawalCode}
-                      disabled={loading || !withdrawalCodeInput || withdrawalCodeInput.length !== 6}
-                      className="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg text-xs transition border border-slate-700 disabled:opacity-50"
-                    >
-                      Set
-                    </button>
-                    <button
-                      onClick={handleSendWithdrawalCode}
-                      disabled={loading}
-                      className="px-2.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition"
-                      title="Send PIN via email"
-                    >
-                      Email PIN
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Password Reset */}
-              <div className="p-3.5 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-3">
-                <div>
-                  <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-slate-400" /> Password Reset Trigger
-                  </h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Dispatches an instant secure reset link to {user.email}.</p>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
-                  onClick={handleResetPassword}
+                  onClick={handleToggleBlock}
                   disabled={loading}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg text-xs transition border border-slate-700"
+                  className={`p-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition ${
+                    user.isBlocked
+                      ? 'bg-emerald-600/20 text-emerald-400 border-emerald-500/30'
+                      : 'bg-rose-600/20 text-rose-400 border-rose-500/30'
+                  }`}
                 >
-                  Send Reset
+                  {user.isBlocked ? <Unlock className="w-4 h-4"/> : <Lock className="w-4 h-4"/>}
+                  {user.isBlocked ? 'Unblock Trader Account' : 'Suspend Trader Account'}
+                </button>
+
+                <button
+                  onClick={handleToggleWithdrawalBlock}
+                  disabled={loading}
+                  className={`p-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition ${
+                    user.withdrawalBlocked
+                      ? 'bg-emerald-600/20 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-600/20 text-amber-400 border-amber-500/30'
+                  }`}
+                >
+                  <Ban className="w-4 h-4"/>
+                  {user.withdrawalBlocked ? 'Unlock Withdrawals' : 'Freeze Withdrawals'}
                 </button>
               </div>
 
-            </div>
-          )}
-
-          {/* TAB 3: FEES & INVOICES */}
-          {activeTab === 'fees' && (
-            <div className="space-y-3.5">
-              
-              <div className="p-3.5 bg-[#101625] border border-slate-800 rounded-xl space-y-2.5">
-                <h4 className="text-xs font-bold text-white">Attach Required Account Fee</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="text-[10px] text-slate-400 block mb-1">Fee Category</label>
-                    <select
-                      value={feeType}
-                      onChange={(e) => setFeeType(e.target.value)}
-                      className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                    >
-                      <option value="Withdrawal Processing">Withdrawal Processing</option>
-                      <option value="Commission">Commission</option>
-                      <option value="Tax/Compliance">Tax / Compliance Clearance</option>
-                      <option value="Conversion">Currency Conversion</option>
-                      <option value="Inactivity">Inactivity Surcharge</option>
-                      <option value="Maintenance">Maintenance</option>
-                      <option value="Custom">Custom Invoice</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-slate-400 block mb-1">Amount ({userCurrency})</label>
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder={`e.g. 250`}
-                      value={feeAmount}
-                      onChange={(e) => setFeeAmount(e.target.value)}
-                      className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[10px] text-slate-400 block mb-1">Description / Memo</label>
+              {/* 6-Digit PIN */}
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-2.5">
+                <span className="text-xs font-bold text-white block">6-Digit Withdrawal Security PIN</span>
+                <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="e.g. Required international wire settlement fee"
-                    value={feeDescription}
-                    onChange={(e) => setFeeDescription(e.target.value)}
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                    maxLength={6}
+                    placeholder="e.g. 583921"
+                    value={withdrawalCodeInput}
+                    onChange={(e) => setWithdrawalCodeInput(e.target.value)}
+                    className="flex-1 bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono tracking-widest focus:outline-none focus:border-indigo-500"
                   />
+                  <button
+                    onClick={handleGenerateRandomPin}
+                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold transition"
+                  >
+                    Random
+                  </button>
+                  <button
+                    onClick={handleSetWithdrawalCode}
+                    disabled={loading || withdrawalCodeInput.length !== 6}
+                    className="py-2 px-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition"
+                  >
+                    Save PIN
+                  </button>
                 </div>
-
-                <button
-                  onClick={handleAddFee}
-                  disabled={loading || !feeAmount}
-                  className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition disabled:opacity-50"
-                >
-                  Attach Fee to Trader Account
-                </button>
               </div>
-
-              {/* Fee List */}
-              <div className="space-y-2">
-                <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Attached Fees</h4>
-                {(!user.fees || user.fees.length === 0) ? (
-                  <p className="text-xs text-slate-500 p-3 bg-[#101625]/50 rounded-xl border border-slate-800 text-center">
-                    No active fee requirements attached to this user.
-                  </p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {user.fees.map((fee, idx) => (
-                      <div key={fee._id || idx} className="p-2.5 bg-[#101625] border border-slate-800 rounded-xl flex items-center justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-white">{fee.type}</span>
-                            <span className="text-xs font-bold text-slate-200">{formatCurrency(fee.amount, userCurrency)}</span>
-                            {fee.paid ? (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">PAID</span>
-                            ) : (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">UNPAID</span>
-                            )}
-                          </div>
-                          {fee.description && <p className="text-[10px] text-slate-400 mt-0.5">{fee.description}</p>}
-                        </div>
-
-                        {!fee.paid && (
-                          <button
-                            onClick={() => handleMarkFeePaid(fee._id)}
-                            disabled={loading}
-                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition shrink-0"
-                          >
-                            Mark Paid
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
             </div>
           )}
 
-          {/* TAB 4: QUANTYREX PRO */}
+          {/* TAB 4: FEES */}
+          {activeTab === 'fees' && (
+            <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+              <span className="text-xs font-bold text-white block">Attach Required Fee Invoice</span>
+              <input
+                type="number"
+                placeholder={`Amount in ${userCurrency}`}
+                value={feeAmount}
+                onChange={(e) => setFeeAmount(e.target.value)}
+                className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+              <input
+                type="text"
+                placeholder="Description (e.g. AML Verification Fee)"
+                value={feeDescription}
+                onChange={(e) => setFeeDescription(e.target.value)}
+                className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+              <button
+                onClick={handleAddFee}
+                disabled={loading || !feeAmount}
+                className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
+              >
+                Attach Fee Invoice
+              </button>
+            </div>
+          )}
+
+          {/* TAB 5: PRO */}
           {activeTab === 'pro' && (
             <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-blue-400" /> Quantyrex Pro Membership Status
-                  </h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {user.isPro ? 'Client has an active Quantyrex Pro subscription.' : 'Client currently on standard tier.'}
-                  </p>
-                </div>
-                {user.isPro ? (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                    PRO ACTIVE
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
-                    STANDARD
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <span className="text-xs font-bold text-white block">Quantyrex Pro Membership</span>
+              <div className="flex gap-2">
                 <button
                   onClick={() => handleGrantPro(365)}
                   disabled={loading}
-                  className="py-2 px-3 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg text-xs transition text-center"
+                  className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
                 >
                   Grant Pro (1 Year)
                 </button>
                 <button
-                  onClick={() => handleGrantPro(30)}
-                  disabled={loading}
-                  className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium rounded-lg text-xs transition text-center"
-                >
-                  Grant Pro (30 Days)
-                </button>
-                <button
                   onClick={handleRevokePro}
                   disabled={loading}
-                  className="py-2 px-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-medium rounded-lg text-xs transition text-center"
+                  className="py-2 px-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-bold rounded-lg text-xs transition"
                 >
-                  Revoke Pro
+                  Revoke
                 </button>
               </div>
             </div>
           )}
 
-          {/* TAB 5: DIRECT NOTIFICATION */}
+          {/* TAB 6: NOTIFY */}
           {activeTab === 'notify' && (
-            <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-2.5">
-              <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Bell className="w-3.5 h-3.5 text-blue-400" /> Send Notification to Trader Dashboard
-              </h4>
-              <p className="text-[11px] text-slate-400">
-                Pushes a priority alert into the trader's dashboard inbox.
-              </p>
-
-              <div className="space-y-2.5 pt-1">
-                <div>
-                  <label className="text-[10px] text-slate-400 block mb-1">Subject</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Account Clearance Update"
-                    value={msgTitle}
-                    onChange={(e) => setMsgTitle(e.target.value)}
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 block mb-1">Message Content</label>
-                  <textarea
-                    rows={4}
-                    placeholder="Enter message text for the trader..."
-                    value={msgBody}
-                    onChange={(e) => setMsgBody(e.target.value)}
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-                <button
-                  onClick={handleSendMessage}
-                  disabled={loading || !msgTitle || !msgBody}
-                  className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg text-xs transition disabled:opacity-50"
-                >
-                  Dispatch Dashboard Notification
-                </button>
-              </div>
+            <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+              <span className="text-xs font-bold text-white block">Push Priority Dashboard Message</span>
+              <input
+                type="text"
+                placeholder="Subject..."
+                value={msgTitle}
+                onChange={(e) => setMsgTitle(e.target.value)}
+                className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+              <textarea
+                rows={4}
+                placeholder="Message body..."
+                value={msgBody}
+                onChange={(e) => setMsgBody(e.target.value)}
+                className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+              <button
+                onClick={handleSendMessage}
+                disabled={loading || !msgTitle || !msgBody}
+                className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
+              >
+                Dispatch Alert Notification
+              </button>
             </div>
           )}
-
         </div>
 
-        {/* Modal Footer */}
-        <div className="px-5 py-3 bg-[#090d16] border-t border-slate-800 flex items-center justify-between text-xs text-slate-500 shrink-0">
-          <span>ID: <span className="font-mono text-slate-400">{user._id}</span></span>
+        {/* Modal Bottom Footer */}
+        <div className="px-4 sm:px-6 py-3 bg-[#090d16] border-t border-slate-800 flex items-center justify-between text-xs text-slate-500 shrink-0">
+          <span>Account ID: <span className="font-mono text-slate-400">{user._id}</span></span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium transition border border-slate-700"
+            className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold transition border border-slate-700"
           >
             Close
           </button>
