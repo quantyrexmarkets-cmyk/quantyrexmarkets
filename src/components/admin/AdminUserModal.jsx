@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { formatCurrency, toUSD, convertAmount, getCurrencyCode } from '../../utils/currency';
+﻿import React, { useState, useEffect } from 'react';
+import { formatCurrency, toUSD } from '../../utils/currency';
 import {
   X, User, Shield, DollarSign, Lock, Unlock, Mail,
   Bell, CreditCard, Sparkles, Check, AlertCircle,
   Key, Ban, Award, RefreshCw, UserCheck, Clock, CheckCircle2,
-  Trash2, Receipt, Send, ShieldCheck
+  Trash2, Receipt, Send, ShieldCheck, ExternalLink
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
@@ -15,13 +15,22 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   const [activeTab, setActiveTab] = useState(user.registrationFeeRequired && !user.registrationFeePaid ? 'regfee' : 'financials');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
+  const [imgError, setImgError] = useState(false);
 
-  // Lock mobile background scroll
+  // Lock mobile & desktop background scroll when modal is open
   useEffect(() => {
     const orig = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = orig; };
   }, []);
+
+  // Resolve Profile Picture URL (supports direct links, base64, and backend uploads)
+  const rawAvatar = user.avatar || user.profilePicture || user.photo || user.image;
+  const avatarUrl = rawAvatar
+    ? (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://') || rawAvatar.startsWith('data:'))
+      ? rawAvatar
+      : `${API_BASE_URL.replace(/\/api\/?$/, '')}${rawAvatar.startsWith('/') ? '' : '/'}${rawAvatar}`
+    : null;
 
   // Registration Fee state
   const [regFeeAmount, setRegFeeAmount] = useState(user.registrationFeeAmount ? String(user.registrationFeeAmount) : '');
@@ -84,7 +93,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     }
   };
 
-  // --- REGISTRATION & ACTIVATION FEE HANDLERS ---
+  // Registration & Activation Fee Handlers
   const handleSetRegFee = (requireIt = true) => {
     const rawVal = parseFloat(regFeeAmount) || 0;
     const usdAmount = toUSD(rawVal, userCurrency);
@@ -92,7 +101,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
       `${API_BASE_URL}/admin/users/${user._id}/registration-fee`,
       'PUT',
       { required: requireIt, amount: usdAmount },
-      requireIt ? `Registration fee set to ${formatCurrency(usdAmount, 'USD')}` : 'Registration fee requirement removed'
+      requireIt ? `Registration fee set to ${formatCurrency(usdAmount, 'USD')}` : 'Registration fee waived'
     );
   };
 
@@ -125,7 +134,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     );
   };
 
-  // --- CUSTOM PLATFORM FEES ---
+  // Custom Fees
   const handleAddCustomFee = () => {
     if (!customFeeAmount) return;
     const usdAmount = toUSD(parseFloat(customFeeAmount), userCurrency);
@@ -139,22 +148,13 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   };
 
   const handleRemoveCustomFee = (feeId) => {
-    handleApiCall(
-      `${API_BASE_URL}/admin/users/${user._id}/fees/${feeId}`,
-      'DELETE',
-      {},
-      'Fee invoice removed'
-    );
+    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/fees/${feeId}`, 'DELETE', {}, 'Fee invoice removed');
   };
 
   const handleMarkCustomFeePaid = (feeId) => {
-    handleApiCall(
-      `${API_BASE_URL}/admin/users/${user._id}/fees/${feeId}/paid`,
-      'PUT',
-      {},
-      'Fee marked as paid'
-    );
+    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/fees/${feeId}/paid`, 'PUT', {}, 'Fee marked as paid');
   };
+
   // Financial Handlers
   const handleSetBalance = () => {
     if (!balanceInput && balanceInput !== '0') return;
@@ -227,6 +227,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     setMsgTitle('');
     setMsgBody('');
   };
+
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-[#070a10] sm:p-4 sm:bg-black/85 sm:backdrop-blur-md sm:flex sm:items-center sm:justify-center overflow-hidden">
       
@@ -235,10 +236,31 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
 
         {/* Modal Top Header */}
         <div className="px-4 sm:px-6 py-3.5 bg-[#090d16] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 border border-slate-700 flex items-center justify-center text-white font-bold text-sm shrink-0">
-              {fullName.charAt(0).toUpperCase()}
+          <div className="flex items-center gap-3.5 min-w-0">
+            
+            {/* User Profile Picture with Fallback */}
+            <div className="relative shrink-0 group">
+              {avatarUrl && !imgError ? (
+                <img
+                  src={avatarUrl}
+                  alt={fullName}
+                  onError={() => setImgError(true)}
+                  className="w-12 h-12 rounded-full object-cover border-2 border-indigo-500/60 shadow-lg shrink-0 cursor-pointer hover:opacity-90 transition"
+                  onClick={() => window.open(avatarUrl, '_blank')}
+                  title="Click to view full image"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 border border-slate-700 flex items-center justify-center text-white font-bold text-base shadow-md shrink-0">
+                  {fullName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              {user.isPro && (
+                <span className="absolute -bottom-1 -right-1 bg-amber-500 text-slate-950 p-0.5 rounded-full ring-2 ring-[#090d16]" title="Pro Trader">
+                  <Sparkles className="w-3 h-3" />
+                </span>
+              )}
             </div>
+
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">{fullName}</h2>
@@ -257,12 +279,12 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
             </div>
           </div>
 
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition border border-slate-800 shrink-0">
+          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition border border-slate-800 shrink-0" title="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Feedback Alert */}
+        {/* Feedback Alert Bar */}
         {feedback.message && (
           <div className={`px-4 sm:px-6 py-2.5 text-xs flex items-center gap-2 font-bold border-b shrink-0 ${
             feedback.type === 'success' ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800' : 'bg-rose-950/80 text-rose-300 border-rose-800'
@@ -330,8 +352,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
           {/* TAB: REGISTRATION & PLATFORM FEES */}
           {activeTab === 'regfee' && (
             <div className="space-y-4">
-              
-              {/* Registration Fee Card */}
               <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
@@ -489,6 +509,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
               </div>
             </div>
           )}
+
           {/* TAB: FINANCIALS */}
           {activeTab === 'financials' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

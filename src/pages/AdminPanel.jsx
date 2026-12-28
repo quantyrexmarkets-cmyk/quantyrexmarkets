@@ -11,7 +11,8 @@ import {
   Award,
   Sparkles,
   Lock,
-  Ban
+  Ban,
+  Trash2
 } from 'lucide-react';
 import { formatCurrency } from '../utils/currency';
 import AdminSidebar from '../components/admin/AdminSidebar';
@@ -170,45 +171,68 @@ export default function AdminPanel() {
           </button>
         </div>
 
-        {/* Global Statistics Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Traders</span>
-              <Users className="w-4 h-4 text-blue-400" />
-            </div>
-            <div className="text-base sm:text-lg font-semibold text-slate-100 tabular-nums truncate">{users.length}</div>
-          </div>
-
-          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Total Balance</span>
-              <DollarSign className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-base sm:text-lg font-semibold text-slate-100 tabular-nums truncate">{formatCurrency(totalBalanceUSD, 'USD')}</div>
-          </div>
-
-          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Total Deposits</span>
-              <ArrowDownRight className="w-4 h-4 text-slate-300" />
-            </div>
-            <div className="text-base sm:text-lg font-semibold text-slate-200 tabular-nums truncate">{formatCurrency(totalDepositsUSD, 'USD')}</div>
-          </div>
-
-          <div className="bg-[#0d121f] border border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Pending Verifications</span>
-              <ShieldCheck className="w-4 h-4 text-amber-400" />
-            </div>
-            <div className="text-base sm:text-lg font-semibold text-amber-400 tabular-nums truncate">{kycQueue.filter(u => u.kycStatus === 'submitted').length}</div>
-          </div>
-        </div>
-
         {/* TAB 1: USER DIRECTORY */}
         {activeTab === 'users' && (
           <div className="space-y-4">
-            
+            {/* Global Statistics Cards - Compact Premium Glass */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+              {/* Traders */}
+              <div className="relative overflow-hidden bg-gradient-to-b from-slate-900/90 to-[#0b101b]/90 border border-slate-800/80 hover:border-blue-500/30 rounded-xl p-3 sm:p-3.5 transition-all duration-200 group shadow-sm">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Traders</span>
+                  <div className="w-6 h-6 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
+                    <Users className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm sm:text-base font-bold text-white tracking-tight tabular-nums truncate">{users.length}</span>
+                  <span className="text-[10px] text-blue-400/80 font-medium bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">Accounts</span>
+                </div>
+              </div>
+
+              {/* Total Balance */}
+              <div className="relative overflow-hidden bg-gradient-to-b from-slate-900/90 to-[#0b101b]/90 border border-slate-800/80 hover:border-emerald-500/30 rounded-xl p-3 sm:p-3.5 transition-all duration-200 group shadow-sm">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Balance</span>
+                  <div className="w-6 h-6 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
+                    <DollarSign className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm sm:text-base font-bold text-emerald-400 tracking-tight tabular-nums truncate">{formatCurrency(totalBalanceUSD, 'USD')}</span>
+                  <span className="text-[10px] text-emerald-400/80 font-medium bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">Live</span>
+                </div>
+              </div>
+
+              {/* Total Deposits */}
+              <div className="relative overflow-hidden bg-gradient-to-b from-slate-900/90 to-[#0b101b]/90 border border-slate-800/80 hover:border-cyan-500/30 rounded-xl p-3 sm:p-3.5 transition-all duration-200 group shadow-sm">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Deposits</span>
+                  <div className="w-6 h-6 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform">
+                    <ArrowDownRight className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm sm:text-base font-bold text-cyan-300 tracking-tight tabular-nums truncate">{formatCurrency(totalDepositsUSD, 'USD')}</span>
+                  <span className="text-[10px] text-cyan-400/80 font-medium bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">Settled</span>
+                </div>
+              </div>
+
+              {/* Pending Verifications */}
+              <div className="relative overflow-hidden bg-gradient-to-b from-slate-900/90 to-[#0b101b]/90 border border-slate-800/80 hover:border-amber-500/30 rounded-xl p-3 sm:p-3.5 transition-all duration-200 group shadow-sm">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">KYC Queue</span>
+                  <div className="w-6 h-6 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm sm:text-base font-bold text-amber-400 tracking-tight tabular-nums truncate">{kycQueue.filter(u => u.kycStatus === 'submitted').length}</span>
+                  <span className="text-[10px] text-amber-400/80 font-medium bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">Pending</span>
+                </div>
+              </div>
+            </div>
+
             {/* Search Filter Header */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#0d121f] border border-slate-800 p-3.5 rounded-xl">
               <div className="relative w-full sm:w-80">
@@ -395,25 +419,52 @@ export default function AdminPanel() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
-                          {u.plan || 'BRONZE'}
-                        </span>
-                        {u.isPro && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                            PRO
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                            {u.plan || 'BRONZE'}
                           </span>
-                        )}
-                        {u.isBlocked && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                            Suspended
-                          </span>
-                        )}
-                        {u.withdrawalBlocked && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                            W-Frozen
-                          </span>
-                        )}
+                          {u.isPro && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                              PRO
+                            </span>
+                          )}
+                          {u.isBlocked ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                              Suspended
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              Active
+                            </span>
+                          )}
+                          {u.withdrawalBlocked && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                              Frozen
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Quick Action Buttons */}
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={(e) => handleToggleBlock(e, u)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1 transition ${
+                              u.isBlocked
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
+                                : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+                            }`}
+                          >
+                            {u.isBlocked ? 'Unblock' : 'Suspend'}
+                          </button>
+                          <button
+                            onClick={(e) => handleDeleteUser(e, u._id, uName)}
+                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 hover:text-rose-300 transition"
+                            title="Delete user"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

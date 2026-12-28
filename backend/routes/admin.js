@@ -252,7 +252,7 @@ router.delete('/withdrawals/:id', adminAuth, async (req, res) => {
 // Get all deposits
 router.get('/deposits', adminAuth, async (req, res) => {
   try {
-    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
+    const deposits = await Transaction.find({ type: 'deposit' }).populate('user', 'firstName lastName name email phone country currency avatar accountNumber isVerified kycStatus balance profit').sort({ createdAt: -1 });
     res.json(deposits);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
@@ -275,7 +275,7 @@ router.delete('/deposits/:id', adminAuth, async (req, res) => {
 // Get all withdrawals
 router.get('/withdrawals', adminAuth, async (req, res) => {
   try {
-    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName email currency avatar').sort({ createdAt: -1 });
+    const withdrawals = await Transaction.find({ type: 'withdrawal' }).populate('user', 'firstName lastName name email phone country currency avatar accountNumber isVerified kycStatus balance profit').sort({ createdAt: -1 });
     res.json(withdrawals);
   } catch (err) {
     res.status(500).json({ message: 'Server error' });
