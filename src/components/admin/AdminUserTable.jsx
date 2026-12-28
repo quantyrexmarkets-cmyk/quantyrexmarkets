@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { 
-  Search, 
-  Crown, 
-  ShieldCheck, 
-  ShieldAlert, 
-  Mail, 
+import {
+  Search,
+  Crown,
+  ShieldCheck,
+  ShieldAlert,
+  Mail,
   KeyRound,
   CheckCircle2,
   XCircle,
-  ExternalLink
+  ExternalLink,
+  UserCheck,
+  Clock
 } from 'lucide-react';
 
 export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) {
@@ -32,22 +34,30 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
     return 'Trader Account';
   };
 
+  const isUserActivated = (u) => {
+    return u.isActivated !== false && u.status !== 'pending' && u.status !== 'suspended';
+  };
+
   const filteredUsers = users.filter((u) => {
     const name = getUserName(u).toLowerCase();
     const q = search.toLowerCase();
-    const matchSearch = 
+    const matchSearch =
       name.includes(q) ||
       (u.email && u.email.toLowerCase().includes(q)) ||
       (u._id && u._id.toLowerCase().includes(q));
 
     if (!matchSearch) return false;
 
+    if (filter === 'pending_activation') return !isUserActivated(u);
+    if (filter === 'active') return isUserActivated(u) && !u.isBlocked;
     if (filter === 'pro') return u.isPro || u.subscription?.active;
     if (filter === 'blocked') return u.isBlocked;
     if (filter === 'kyc') return u.kycStatus === 'submitted' || u.kycStatus === 'pending';
 
     return true;
   });
+
+  const pendingActivationCount = users.filter(u => !isUserActivated(u)).length;
 
   return (
     <div className="space-y-4 font-['Plus_Jakarta_Sans',sans-serif]">
@@ -64,10 +74,12 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
           />
         </div>
 
-        {/* Filter Badges */}
+        {/* Filter Badges with Activation Support */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {[
             { id: 'all', label: `All (${users.length})` },
+            { id: 'pending_activation', label: `Pending Activation ${pendingActivationCount > 0 ? `(${pendingActivationCount})` : ''}` },
+            { id: 'active', label: 'Active Live' },
             { id: 'pro', label: 'Pro Traders' },
             { id: 'kyc', label: 'Pending KYC' },
             { id: 'blocked', label: 'Frozen' }
@@ -86,7 +98,6 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
           ))}
         </div>
       </div>
-
       {/* Directory Table */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
         {filteredUsers.length === 0 ? (
@@ -96,10 +107,11 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[720px]">
+            <table className="w-full text-left text-xs min-w-[760px]">
               <thead className="bg-slate-950/60 border-b border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                 <tr>
                   <th className="py-3.5 px-4">Trader Name & Email</th>
+                  <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-right">Balance</th>
                   <th className="py-3.5 px-4 text-right">Net Deposits</th>
                   <th className="py-3.5 px-4 text-right">Profits</th>
@@ -111,6 +123,8 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
               <tbody className="divide-y divide-slate-800/60">
                 {filteredUsers.map((u) => {
                   const displayName = getUserName(u);
+                  const active = isUserActivated(u);
+
                   return (
                     <tr key={u._id} className="hover:bg-slate-800/30 transition">
                       <td className="py-3.5 px-4">
@@ -126,6 +140,17 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
                             <div className="text-[11px] text-slate-400 font-mono">{u.email}</div>
                           </div>
                         </div>
+                      </td>
+
+                      {/* Account Status Badge */}
+                      <td className="py-3.5 px-4 text-center">
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase inline-flex items-center gap-1 ${
+                          active
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                        }`}>
+                          {active ? 'Active' : 'Pending Activation'}
+                        </span>
                       </td>
 
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-white">
@@ -145,7 +170,7 @@ export default function AdminUserTable({ users = [], onSelectUser, onRefresh }) 
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                             u.kycStatus === 'verified' || u.isKycVerified
                               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                              : 'bg-slate-700 text-slate-400 border border-slate-600'
                           }`}>
                             {u.kycStatus === 'verified' || u.isKycVerified ? 'Verified' : 'Unverified'}
                           </span>
