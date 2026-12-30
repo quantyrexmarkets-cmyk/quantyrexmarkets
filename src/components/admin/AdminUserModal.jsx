@@ -5,7 +5,7 @@ import {
   Bell, CreditCard, Sparkles, Check, AlertCircle,
   Key, Ban, Award, RefreshCw, UserCheck, Clock, CheckCircle2,
   Trash2, Receipt, Send, ShieldCheck, ExternalLink, Sliders,
-  CheckCircle, ArrowUpRight, Copy, HelpCircle
+  CheckCircle, ArrowUpRight, Copy, HelpCircle, TrendingUp, Wallet
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
@@ -381,26 +381,57 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
           </div>
         )}
 
-        {/* Global Financial & Withdrawal Ribbon */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 sm:px-6 py-2.5 bg-[#090d16]/80 border-b border-slate-800/80 text-xs shrink-0">
-          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">Trading Balance</span>
-            <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block truncate">{formatCurrency(user.balance || 0, userCurrency)}</span>
+        {/* Complete Financial & Account Overview Stats Banner */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 px-4 sm:px-6 py-2.5 bg-[#090d16]/90 border-b border-slate-800/80 text-xs shrink-0">
+          {/* 1. Main Trading Balance */}
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800/90 flex flex-col justify-between">
+            <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider flex items-center gap-1">
+              <DollarSign className="w-3 h-3 text-indigo-400" /> Balance
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-white mt-0.5 truncate">{formatCurrency(user.balance || 0, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">Withdrawal Limit</span>
-            <span className="text-xs sm:text-sm font-bold text-indigo-400 mt-0.5 block truncate">{formatCurrency(currentWithdrawalLimit, userCurrency)}</span>
+
+          {/* 2. Total Cumulative Deposits */}
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800/90 flex flex-col justify-between">
+            <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider flex items-center gap-1">
+              <Wallet className="w-3 h-3 text-sky-400" /> Deposits
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-slate-200 mt-0.5 truncate">{formatCurrency(totalDepositsVal, userCurrency)}</span>
           </div>
-          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">Withdrawal Status</span>
-            <span className={`text-xs sm:text-sm font-bold mt-0.5 block truncate ${user.withdrawalBlocked ? 'text-rose-400' : 'text-emerald-400'}`}>
-              {user.withdrawalBlocked ? 'Suspended / Frozen' : 'Active & Allowed'}
+
+          {/* 3. Total Trading Profit */}
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800/90 flex flex-col justify-between">
+            <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider flex items-center gap-1">
+              <TrendingUp className="w-3 h-3 text-emerald-400" /> Total Profit
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-emerald-400 mt-0.5 truncate">{formatCurrency(user.totalProfit || 0, userCurrency)}</span>
+          </div>
+
+          {/* 4. Registration Fee Status */}
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800/90 flex flex-col justify-between">
+            <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider flex items-center gap-1">
+              <Receipt className="w-3 h-3 text-amber-400" /> Reg Fee
+            </span>
+            <span className={`text-xs sm:text-sm font-bold mt-0.5 truncate ${user.registrationFeePaid ? 'text-emerald-400' : user.registrationFeeRequired ? 'text-amber-400' : 'text-slate-400'}`}>
+              {user.registrationFeeRequired ? (user.registrationFeePaid ? 'Paid' : formatCurrency(user.registrationFeeAmount || 0, userCurrency)) : 'Waived'}
             </span>
           </div>
-          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">6-Digit PIN Gate</span>
-            <span className="text-xs sm:text-sm font-bold text-amber-400 mt-0.5 block font-mono truncate">
-              {user.withdrawalCode ? `Active (${user.withdrawalCode})` : 'Disabled'}
+
+          {/* 5. Withdrawal Limit Cap */}
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800/90 flex flex-col justify-between">
+            <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider flex items-center gap-1">
+              <Sliders className="w-3 h-3 text-indigo-400" /> Payout Limit
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-indigo-400 mt-0.5 truncate">{formatCurrency(currentWithdrawalLimit, userCurrency)}</span>
+          </div>
+
+          {/* 6. Withdrawal Status & 6-Digit PIN */}
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800/90 flex flex-col justify-between">
+            <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider flex items-center gap-1">
+              <Key className="w-3 h-3 text-purple-400" /> Payout Status
+            </span>
+            <span className={`text-xs sm:text-sm font-bold mt-0.5 truncate ${user.withdrawalBlocked ? 'text-rose-400' : 'text-emerald-400'}`}>
+              {user.withdrawalBlocked ? 'Frozen' : (user.withdrawalCode ? `PIN: ${user.withdrawalCode}` : 'Unlocked')}
             </span>
           </div>
         </div>
