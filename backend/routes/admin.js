@@ -210,6 +210,23 @@ router.post('/users/:id/send-withdrawal-code', adminAuth, async (req, res) => {
   }
 });
 
+// Set withdrawal limit alias
+router.put('/users/:id/withdrawal-limit', adminAuth, async (req, res) => {
+  try {
+    const { withdrawalLimit, minimumWithdrawal } = req.body;
+    const finalLimit = minimumWithdrawal || withdrawalLimit;
+    if (!finalLimit || isNaN(finalLimit)) return res.status(400).json({ message: 'Invalid amount' });
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { minimumWithdrawal: parseFloat(finalLimit) },
+      { new: true }
+    ).select('-password');
+    res.json({ message: 'Withdrawal limit updated', user });
+  } catch (err) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Set minimum withdrawal
 router.put('/users/:id/minimum-withdrawal', adminAuth, async (req, res) => {
   try {

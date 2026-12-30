@@ -1,21 +1,34 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { formatCurrency, toUSD } from '../../utils/currency';
 import {
   X, User, Shield, DollarSign, Lock, Unlock, Mail,
   Bell, CreditCard, Sparkles, Check, AlertCircle,
   Key, Ban, Award, RefreshCw, UserCheck, Clock, CheckCircle2,
-  Trash2, Receipt, Send, ShieldCheck, ExternalLink
+  Trash2, Receipt, Send, ShieldCheck, ExternalLink, Sliders,
+  CheckCircle, ArrowUpRight, Copy, HelpCircle
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://quantyrexmarkets-backend.vercel.app/api';
 
+const PLAN_LIMITS = [
+  { id: 'BRONZE', name: 'Bronze Plan', limit: 500, desc: 'Entry-tier withdrawal cap' },
+  { id: 'SILVER', name: 'Silver Plan', limit: 1000, desc: 'Standard trader withdrawal cap' },
+  { id: 'GOLD', name: 'Gold Plan', limit: 2000, desc: 'Advanced active trader limit' },
+  { id: 'PLATINUM', name: 'Platinum Plan', limit: 5000, desc: 'VIP high-volume clearance' },
+  { id: 'DIAMOND', name: 'Diamond Plan', limit: 10000, desc: 'Premium executive clearance' },
+  { id: 'ELITE', name: 'Elite Plan', limit: 20000, desc: 'Maximum institutional limit' }
+];
+
 export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser }) {
   if (!user) return null;
 
-  const [activeTab, setActiveTab] = useState(user.registrationFeeRequired && !user.registrationFeePaid ? 'regfee' : 'financials');
+  const [activeTab, setActiveTab] = useState(
+    user.registrationFeeRequired && !user.registrationFeePaid ? 'regfee' : 'limits'
+  );
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
   const [imgError, setImgError] = useState(false);
+  const [copiedPin, setCopiedPin] = useState(false);
 
   // Lock mobile & desktop background scroll when modal is open
   useEffect(() => {
@@ -24,7 +37,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     return () => { document.body.style.overflow = orig; };
   }, []);
 
-  // Resolve Profile Picture URL (supports direct links, base64, and backend uploads)
+  // Resolve Profile Picture URL
   const rawAvatar = user.avatar || user.profilePicture || user.photo || user.image;
   const avatarUrl = rawAvatar
     ? (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://') || rawAvatar.startsWith('data:'))
@@ -45,8 +58,10 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
   const [profitInput, setProfitInput] = useState('');
   const [depositCreditInput, setDepositCreditInput] = useState('');
   const [totalDepositsInput, setTotalDepositsInput] = useState('');
-  const [minWithdrawalInput, setMinWithdrawalInput] = useState(user.minimumWithdrawal ?? '');
-  const [selectedPlan, setSelectedPlan] = useState(user.plan || 'BRONZE');
+
+  // Withdrawal Limits state
+  const [minWithdrawalInput, setMinWithdrawalInput] = useState(user.minimumWithdrawal !== undefined ? String(user.minimumWithdrawal) : '100');
+  const [selectedPlan, setSelectedPlan] = useState(user.currentPlan || user.plan || 'none');
 
   // PIN & Messages
   const [withdrawalCodeInput, setWithdrawalCodeInput] = useState(user.withdrawalCode ? String(user.withdrawalCode) : '');
@@ -58,6 +73,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     ? `${user.firstName || ''} ${user.lastName || ''}`.trim()
     : (user.name || 'Trader');
   const totalDepositsVal = user.totalDeposits ?? user.totalDeposit ?? user.totalDeposited ?? 0;
+  const currentWithdrawalLimit = user.minimumWithdrawal || 100;
 
   const getHeaders = () => {
     const token = localStorage.getItem('token') || localStorage.getItem('quantyrex_admin_token');
@@ -82,7 +98,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Action failed');
-
       showFeedback('success', successMsg || data.message || 'Action completed');
       if (onUpdate) onUpdate();
       if (onRefreshUser) onRefreshUser();
@@ -91,6 +106,101 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     } finally {
       setLoading(false);
     }
+  };
+
+  // Withdrawal Limit Management Handlers
+  const handleSetCustomLimit = (overrideVal) => {
+    const rawVal = overrideVal !== undefined ? parseFloat(overrideVal) : parseFloat(minWithdrawalInput);
+    if (isNaN(rawVal) || rawVal < 0) return showFeedback('error', 'Please enter a valid withdrawal limit');
+    const usdAmount = toUSD(rawVal, userCurrency);
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/minimum-withdrawal`,
+      'PUT',
+      { minimumWithdrawal: usdAmount, withdrawalLimit: usdAmount },
+      `Withdrawal limit set to ${formatCurrency(usdAmount, 'USD')}`
+    );
+    setMinWithdrawalInput(String(usdAmount));
+  };
+
+  const handleSetPlanTier = (planName) => {
+    setSelectedPlan(planName);
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/plan`,
+      'PUT',
+      { plan: planName },
+      `Trader tier upgraded to ${planName}`
+    );
+  };
+
+  const handleToggleWithdrawalBlock = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/withdrawal-block`,
+      'PUT',
+      {},
+      user.withdrawalBlocked ? 'Withdrawals unlocked for trader' : 'Withdrawals frozen for trader'
+    );
+  };
+
+  const handleToggleAccountUpgradeGate = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/account-upgrade`,
+      'PUT',
+      {},
+      user.accountUpgraded ? 'Account upgrade requirement enforced' : 'Withdrawal clearance approved (Upgrade waived)'
+    );
+  };
+
+  const handleSendUpgradePromo = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/send-upgrade-promo`,
+      'POST',
+      {},
+      'Upgrade promo notification sent to trader email'
+    );
+  };
+
+  // PIN Suite Handlers
+  const handleGenerateRandomPin = () => {
+    const randPin = Math.floor(100000 + Math.random() * 900000).toString();
+    setWithdrawalCodeInput(randPin);
+  };
+
+  const handleSavePin = () => {
+    if (!withdrawalCodeInput || withdrawalCodeInput.trim().length !== 6) {
+      return showFeedback('error', 'PIN must be exactly 6 digits');
+    }
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/withdrawal-code`,
+      'PUT',
+      { withdrawalCode: withdrawalCodeInput.trim(), withdrawalCodeRequired: true },
+      '6-Digit Security PIN saved and required for withdrawals'
+    );
+  };
+
+  const handleRemovePin = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/withdrawal-code`,
+      'PUT',
+      { withdrawalCodeRequired: false },
+      'PIN requirement deactivated'
+    );
+    setWithdrawalCodeInput('');
+  };
+
+  const handleSendPinEmail = () => {
+    handleApiCall(
+      `${API_BASE_URL}/admin/users/${user._id}/send-withdrawal-code`,
+      'POST',
+      {},
+      'Withdrawal PIN sent directly to trader email'
+    );
+  };
+
+  const handleCopyPin = (code) => {
+    if (!code) return;
+    navigator.clipboard.writeText(code);
+    setCopiedPin(true);
+    setTimeout(() => setCopiedPin(false), 2000);
   };
 
   // Registration & Activation Fee Handlers
@@ -189,30 +299,6 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/block`, 'PUT', {}, user.isBlocked ? 'Account unblocked' : 'Account suspended');
   };
 
-  const handleToggleWithdrawalBlock = () => {
-    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/withdrawal-block`, 'PUT', {}, user.withdrawalBlocked ? 'Withdrawals unlocked' : 'Withdrawals frozen');
-  };
-
-  const handleSetMinWithdrawal = () => {
-    const val = parseFloat(minWithdrawalInput) || 0;
-    const usdAmount = toUSD(val, userCurrency);
-    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/minimum-withdrawal`, 'PUT', { minimumWithdrawal: usdAmount }, 'Minimum withdrawal updated');
-  };
-
-  const handleSetPlan = (plan) => {
-    setSelectedPlan(plan);
-    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/plan`, 'PUT', { plan }, `Tier updated to ${plan}`);
-  };
-
-  const handleGenerateRandomPin = () => {
-    setWithdrawalCodeInput(Math.floor(100000 + Math.random() * 900000).toString());
-  };
-
-  const handleSetWithdrawalCode = () => {
-    if (!withdrawalCodeInput || withdrawalCodeInput.length !== 6) return showFeedback('error', 'PIN must be 6 digits');
-    handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/withdrawal-code`, 'PUT', { withdrawalCode: withdrawalCodeInput, withdrawalCodeRequired: true }, '6-digit PIN activated');
-  };
-
   const handleGrantPro = (days) => {
     handleApiCall(`${API_BASE_URL}/admin/users/${user._id}/subscription/grant`, 'POST', { plan: 'pro', days }, `Pro membership granted for ${days} days`);
   };
@@ -230,14 +316,12 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-[#070a10] sm:p-4 sm:bg-black/85 sm:backdrop-blur-md sm:flex sm:items-center sm:justify-center overflow-hidden">
-      
       {/* Full-screen mobile / centered modal on desktop */}
-      <div className="relative w-full h-full sm:h-[92vh] sm:max-h-[850px] sm:max-w-4xl bg-[#0c101a] border-0 sm:border sm:border-slate-800 sm:rounded-2xl shadow-2xl flex flex-col text-slate-200 overflow-hidden">
+      <div className="relative w-full h-full sm:h-[92vh] sm:max-h-[880px] sm:max-w-4xl bg-[#0c101a] border-0 sm:border sm:border-slate-800 sm:rounded-2xl shadow-2xl flex flex-col text-slate-200 overflow-hidden">
 
         {/* Modal Top Header */}
         <div className="px-4 sm:px-6 py-3.5 bg-[#090d16] border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
-            
             {/* User Profile Picture with Fallback */}
             <div className="relative shrink-0 group">
               {avatarUrl && !imgError ? (
@@ -264,14 +348,17 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">{fullName}</h2>
-                {user.registrationFeeRequired && !user.registrationFeePaid && (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                    Reg Fee Required
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 uppercase">
+                  {user.currentPlan || user.plan || 'No Tier'}
+                </span>
+                {user.withdrawalBlocked && (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 uppercase flex items-center gap-1">
+                    <Ban className="w-2.5 h-2.5" /> Frozen
                   </span>
                 )}
-                {user.registrationFeePaid && (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                    Reg Fee Paid
+                {user.accountUpgraded && (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase flex items-center gap-1">
+                    <CheckCircle className="w-2.5 h-2.5" /> Cleared
                   </span>
                 )}
               </div>
@@ -294,34 +381,36 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
           </div>
         )}
 
-        {/* Global Financial Ribbon */}
+        {/* Global Financial & Withdrawal Ribbon */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 sm:px-6 py-2.5 bg-[#090d16]/80 border-b border-slate-800/80 text-xs shrink-0">
           <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">Balance</span>
+            <span className="text-slate-400 block text-[10px] font-medium">Trading Balance</span>
             <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block truncate">{formatCurrency(user.balance || 0, userCurrency)}</span>
           </div>
           <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">Registration Fee</span>
-            <span className={`text-xs sm:text-sm font-bold mt-0.5 block truncate ${user.registrationFeePaid ? 'text-emerald-400' : user.registrationFeeRequired ? 'text-amber-400' : 'text-slate-400'}`}>
-              {user.registrationFeeRequired ? `${formatCurrency(user.registrationFeeAmount || 0, userCurrency)} (${user.registrationFeePaid ? 'Paid' : 'Unpaid'})` : 'Waived'}
+            <span className="text-slate-400 block text-[10px] font-medium">Withdrawal Limit</span>
+            <span className="text-xs sm:text-sm font-bold text-indigo-400 mt-0.5 block truncate">{formatCurrency(currentWithdrawalLimit, userCurrency)}</span>
+          </div>
+          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
+            <span className="text-slate-400 block text-[10px] font-medium">Withdrawal Status</span>
+            <span className={`text-xs sm:text-sm font-bold mt-0.5 block truncate ${user.withdrawalBlocked ? 'text-rose-400' : 'text-emerald-400'}`}>
+              {user.withdrawalBlocked ? 'Suspended / Frozen' : 'Active & Allowed'}
             </span>
           </div>
           <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">Total Deposits</span>
-            <span className="text-xs sm:text-sm font-bold text-slate-200 mt-0.5 block truncate">{formatCurrency(totalDepositsVal, userCurrency)}</span>
-          </div>
-          <div className="p-2 rounded-lg bg-[#111726] border border-slate-800">
-            <span className="text-slate-400 block text-[10px] font-medium">Total Profit</span>
-            <span className="text-xs sm:text-sm font-bold text-emerald-400 mt-0.5 block truncate">{formatCurrency(user.totalProfit || 0, userCurrency)}</span>
+            <span className="text-slate-400 block text-[10px] font-medium">6-Digit PIN Gate</span>
+            <span className="text-xs sm:text-sm font-bold text-amber-400 mt-0.5 block font-mono truncate">
+              {user.withdrawalCode ? `Active (${user.withdrawalCode})` : 'Disabled'}
+            </span>
           </div>
         </div>
 
         {/* Navigation Tabs Bar */}
         <div className="flex items-center gap-1.5 px-4 sm:px-6 py-2 border-b border-slate-800 bg-[#090d16]/50 shrink-0 overflow-x-auto">
           {[
-            { id: 'regfee', label: 'Registration & Fees', icon: Receipt, highlight: user.registrationFeeRequired && !user.registrationFeePaid },
+            { id: 'limits', label: 'Withdrawal Limits & Controls', icon: Sliders, highlight: user.withdrawalBlocked },
             { id: 'financials', label: 'Balance & Profits', icon: DollarSign },
-            { id: 'security', label: 'Security & PIN', icon: Shield },
+            { id: 'regfee', label: 'Registration & Fees', icon: Receipt, highlight: user.registrationFeeRequired && !user.registrationFeePaid },
             { id: 'pro', label: 'Pro Tier', icon: Sparkles },
             { id: 'notify', label: 'Alert Message', icon: Bell }
           ].map((tab) => {
@@ -348,165 +437,274 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
 
         {/* Scrollable Content Container */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4">
-          
-          {/* TAB: REGISTRATION & PLATFORM FEES */}
-          {activeTab === 'regfee' && (
+
+          {/* TAB: WITHDRAWAL LIMITS & CONTROLS */}
+          {activeTab === 'limits' && (
             <div className="space-y-4">
+
+              {/* Master Control Toggles */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Freeze / Unfreeze Withdrawals */}
+                <button
+                  onClick={handleToggleWithdrawalBlock}
+                  disabled={loading}
+                  className={`p-3.5 rounded-xl font-bold text-xs flex flex-col items-start justify-between border transition gap-2 text-left ${
+                    user.withdrawalBlocked
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/40 hover:bg-rose-500/25'
+                      : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400">Withdrawal Gate</span>
+                    {user.withdrawalBlocked ? <Ban className="w-4 h-4 text-rose-400" /> : <CheckCircle className="w-4 h-4 text-emerald-400" />}
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm text-white">
+                      {user.withdrawalBlocked ? 'Withdrawals Frozen' : 'Withdrawals Active'}
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      {user.withdrawalBlocked ? 'Click to unfreeze payouts' : 'Click to lock trader payouts'}
+                    </div>
+                  </div>
+                </button>
+
+                {/* Account Clearance Gate (Upgrade Requirement) */}
+                <button
+                  onClick={handleToggleAccountUpgradeGate}
+                  disabled={loading}
+                  className={`p-3.5 rounded-xl font-bold text-xs flex flex-col items-start justify-between border transition gap-2 text-left ${
+                    user.accountUpgraded
+                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-500/40 hover:bg-amber-500/25'
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400">Upgrade Clearance Gate</span>
+                    <ShieldCheck className="w-4 h-4 text-indigo-400" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm text-white">
+                      {user.accountUpgraded ? 'Clearance Granted' : 'Upgrade Barrier Active'}
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      {user.accountUpgraded ? 'Withdrawals cleared without plan upgrade' : 'Trader prompted to upgrade before withdrawal'}
+                    </div>
+                  </div>
+                </button>
+
+                {/* Account Suspension Toggle */}
+                <button
+                  onClick={handleToggleBlock}
+                  disabled={loading}
+                  className={`p-3.5 rounded-xl font-bold text-xs flex flex-col items-start justify-between border transition gap-2 text-left ${
+                    user.isBlocked
+                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30'
+                      : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400">Overall Account Status</span>
+                    {user.isBlocked ? <Lock className="w-4 h-4 text-rose-400" /> : <Unlock className="w-4 h-4 text-slate-400" />}
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm text-white">
+                      {user.isBlocked ? 'Account Suspended' : 'Account Active'}
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      {user.isBlocked ? 'Click to restore full access' : 'Click to freeze whole account'}
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {/* Set Custom Withdrawal Limit */}
               <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                      <Receipt className="w-4 h-4 text-indigo-400" /> Account Registration & Activation Fee
+                      <Sliders className="w-4 h-4 text-indigo-400" /> Custom Withdrawal Cap / Limit
                     </h3>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Require, invoice, or manually clear client registration fees.
+                      Define the exact maximum payout limit allowed for this trader in {userCurrency}.
                     </p>
                   </div>
-
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
-                    user.registrationFeePaid
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                      : user.registrationFeeRequired
-                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                      : 'bg-slate-800 text-slate-400 border border-slate-700'
-                  }`}>
-                    {user.registrationFeePaid ? 'Paid' : user.registrationFeeRequired ? 'Payment Pending' : 'Fee Not Required'}
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
+                    Current Cap: {formatCurrency(currentWithdrawalLimit, userCurrency)}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  <div>
-                    <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Fee Amount ({userCurrency})</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                  <div className="sm:col-span-2">
                     <input
                       type="number"
-                      placeholder={`e.g. 250 in ${userCurrency}`}
-                      value={regFeeAmount}
-                      onChange={(e) => setRegFeeAmount(e.target.value)}
+                      placeholder={`Enter limit in ${userCurrency} (e.g. 5000)`}
+                      value={minWithdrawalInput}
+                      onChange={(e) => setMinWithdrawalInput(e.target.value)}
                       className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
-
-                  <div className="flex flex-col justify-end">
-                    <button
-                      onClick={() => handleSetRegFee(true)}
-                      disabled={loading || !regFeeAmount}
-                      className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
-                    >
-                      Set Registration Fee Amount
-                    </button>
-                  </div>
-                </div>
-
-                {/* Registration Fee Action Buttons */}
-                <div className="flex flex-wrap gap-2 pt-2">
                   <button
-                    onClick={handleSendRegFeeEmail}
-                    disabled={loading || (!regFeeAmount && !user.registrationFeeAmount)}
-                    className="flex-1 min-w-[170px] py-2 px-3 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+                    onClick={() => handleSetCustomLimit()}
+                    disabled={loading || !minWithdrawalInput}
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
                   >
-                    <Send className="w-3.5 h-3.5" /> Dispatch Invoice Email
-                  </button>
-
-                  <button
-                    onClick={handleMarkRegFeePaid}
-                    disabled={loading}
-                    className="flex-1 min-w-[170px] py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Mark as Paid & Activate
-                  </button>
-
-                  <button
-                    onClick={handleRevokeRegFee}
-                    disabled={loading}
-                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-bold transition"
-                  >
-                    Waive / Revoke Fee
+                    Save Custom Limit
                   </button>
                 </div>
-              </div>
 
-              {/* Other Pending Fees & Invoices */}
-              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
-                <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-emerald-400" /> Additional Compliance & Platform Fees
-                </h4>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <select
-                    value={customFeeType}
-                    onChange={(e) => setCustomFeeType(e.target.value)}
-                    className="bg-[#080b12] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value="processing">Processing Fee</option>
-                    <option value="tax">Compliance Tax</option>
-                    <option value="conversion">Conversion Fee</option>
-                    <option value="inactivity">Inactivity Charge</option>
-                    <option value="maintenance">Maintenance Fee</option>
-                  </select>
-
-                  <input
-                    type="text"
-                    placeholder="Fee Title / Label"
-                    value={customFeeLabel}
-                    onChange={(e) => setCustomFeeLabel(e.target.value)}
-                    className="bg-[#080b12] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
-                  />
-
-                  <input
-                    type="number"
-                    placeholder={`Amount in ${userCurrency}`}
-                    value={customFeeAmount}
-                    onChange={(e) => setCustomFeeAmount(e.target.value)}
-                    className="bg-[#080b12] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-
-                <button
-                  onClick={handleAddCustomFee}
-                  disabled={loading || !customFeeAmount}
-                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
-                >
-                  Attach Custom Fee Invoice
-                </button>
-
-                {/* Active Pending Fees List */}
-                {user.pendingFees && user.pendingFees.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-slate-800">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Active Invoiced Fees</span>
-                    {user.pendingFees.map((fee) => (
-                      <div key={fee._id} className="p-2.5 bg-[#080b12] border border-slate-800 rounded-lg flex items-center justify-between gap-2 text-xs">
-                        <div>
-                          <div className="font-bold text-white flex items-center gap-1.5">
-                            {fee.label || fee.type}
-                            <span className={`px-1.5 py-0.2 rounded text-[9px] uppercase font-bold ${fee.paid ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
-                              {fee.paid ? 'Paid' : 'Unpaid'}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-400 font-mono">{formatCurrency(fee.amount, 'USD')}</div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          {!fee.paid && (
-                            <button
-                              onClick={() => handleMarkCustomFeePaid(fee._id)}
-                              className="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded text-[10px] font-bold"
-                            >
-                              Mark Paid
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleRemoveCustomFee(fee._id)}
-                            className="p-1 text-rose-400 hover:bg-rose-500/10 rounded"
-                            title="Delete Fee"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
+                {/* Instant Preset Buttons */}
+                <div className="pt-2 border-t border-slate-800/80">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1.5">Quick Presets (USD Equivalent)</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: '$100 (Default)', val: 100 },
+                      { label: '$500', val: 500 },
+                      { label: '$1,000', val: 1000 },
+                      { label: '$2,500', val: 2500 },
+                      { label: '$5,000', val: 5000 },
+                      { label: '$10,000', val: 10000 },
+                      { label: '$25,000', val: 25000 },
+                      { label: '$50,000', val: 50000 },
+                      { label: '$1,000,000 (Unlimited)', val: 1000000 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.val}
+                        onClick={() => {
+                          setMinWithdrawalInput(String(preset.val));
+                          handleSetCustomLimit(preset.val);
+                        }}
+                        className="px-2.5 py-1 rounded bg-[#080b12] hover:bg-indigo-600/20 text-slate-300 hover:text-indigo-300 border border-slate-700/80 hover:border-indigo-500/40 text-[11px] font-semibold transition"
+                      >
+                        {preset.label}
+                      </button>
                     ))}
                   </div>
-                )}
+                </div>
               </div>
+
+              {/* Plan Tier Synced Limit */}
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <Award className="w-4 h-4 text-amber-400" /> Investment Tier Limit Synchronization
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Assigning a plan updates the trader's withdrawal cap and dispatches the welcome package.
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleSendUpgradePromo}
+                    disabled={loading}
+                    className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
+                  >
+                    <Send className="w-3 h-3" /> Send Upgrade Promo Email
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                  {PLAN_LIMITS.map((p) => {
+                    const isSelected = (user.currentPlan || user.plan) === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => handleSetPlanTier(p.id)}
+                        disabled={loading}
+                        className={`p-3 rounded-lg border text-left transition flex flex-col justify-between ${
+                          isSelected
+                            ? 'bg-indigo-600/20 border-indigo-500 text-white shadow-md shadow-indigo-600/20'
+                            : 'bg-[#080b12] border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="font-bold text-xs text-white">{p.name}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-indigo-400" />}
+                        </div>
+                        <div className="mt-2">
+                          <span className="text-xs font-bold text-emerald-400 font-mono block">Max: ${p.limit.toLocaleString()}</span>
+                          <span className="text-[10px] text-slate-500 block truncate">{p.desc}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 6-Digit Withdrawal Security PIN Suite */}
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <Key className="w-4 h-4 text-emerald-400" /> 6-Digit Withdrawal Clearance PIN
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Required by the trader before any withdrawal request can be submitted.
+                    </p>
+                  </div>
+                  {user.withdrawalCode && (
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold rounded-lg flex items-center gap-1.5">
+                        Active PIN: {user.withdrawalCode}
+                      </span>
+                      <button
+                        onClick={() => handleCopyPin(user.withdrawalCode)}
+                        className="p-1.5 text-slate-400 hover:text-white bg-slate-800 rounded-lg transition border border-slate-700"
+                        title="Copy PIN"
+                      >
+                        {copiedPin ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
+                  <div className="sm:col-span-2">
+                    <input
+                      type="text"
+                      maxLength={6}
+                      placeholder="e.g. 849204"
+                      value={withdrawalCodeInput}
+                      onChange={(e) => setWithdrawalCodeInput(e.target.value)}
+                      className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono tracking-widest text-center focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <button
+                    onClick={handleGenerateRandomPin}
+                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Random PIN
+                  </button>
+
+                  <button
+                    onClick={handleSavePin}
+                    disabled={loading || withdrawalCodeInput.length !== 6}
+                    className="py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+                  >
+                    <Check className="w-3 h-3" /> Save PIN
+                  </button>
+                </div>
+
+                {/* PIN Email and Reset Actions */}
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800/80">
+                  <button
+                    onClick={handleSendPinEmail}
+                    disabled={loading || !user.withdrawalCode}
+                    className="flex-1 min-w-[180px] py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+                  >
+                    <Mail className="w-3.5 h-3.5" /> Dispatch PIN via Email
+                  </button>
+
+                  <button
+                    onClick={handleRemovePin}
+                    disabled={loading || !user.withdrawalCode}
+                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-bold transition"
+                  >
+                    Disable PIN Requirement
+                  </button>
+                </div>
+              </div>
+
             </div>
           )}
 
@@ -596,59 +794,163 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
             </div>
           )}
 
-          {/* TAB: SECURITY & PIN */}
-          {activeTab === 'security' && (
-            <div className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  onClick={handleToggleBlock}
-                  disabled={loading}
-                  className={`p-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition ${
-                    user.isBlocked ? 'bg-emerald-600/20 text-emerald-400 border-emerald-500/30' : 'bg-rose-600/20 text-rose-400 border-rose-500/30'
-                  }`}
-                >
-                  {user.isBlocked ? <Unlock className="w-4 h-4"/> : <Lock className="w-4 h-4"/>}
-                  {user.isBlocked ? 'Unblock Trader Account' : 'Suspend Trader Account'}
-                </button>
+          {/* TAB: REGISTRATION & PLATFORM FEES */}
+          {activeTab === 'regfee' && (
+            <div className="space-y-4">
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <Receipt className="w-4 h-4 text-indigo-400" /> Account Registration & Activation Fee
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Require, invoice, or manually clear client registration fees.
+                    </p>
+                  </div>
 
-                <button
-                  onClick={handleToggleWithdrawalBlock}
-                  disabled={loading}
-                  className={`p-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition ${
-                    user.withdrawalBlocked ? 'bg-emerald-600/20 text-emerald-400 border-emerald-500/30' : 'bg-amber-600/20 text-amber-400 border-amber-500/30'
-                  }`}
-                >
-                  <Ban className="w-4 h-4"/>
-                  {user.withdrawalBlocked ? 'Unlock Withdrawals' : 'Freeze Withdrawals'}
-                </button>
-              </div>
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
+                    user.registrationFeePaid
+                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                      : user.registrationFeeRequired
+                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                      : 'bg-slate-800 text-slate-400 border border-slate-700'
+                  }`}>
+                    {user.registrationFeePaid ? 'Paid' : user.registrationFeeRequired ? 'Payment Pending' : 'Fee Not Required'}
+                  </span>
+                </div>
 
-              {/* 6-Digit PIN */}
-              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-2.5">
-                <span className="text-xs font-bold text-white block">6-Digit Withdrawal Security PIN</span>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="e.g. 583921"
-                    value={withdrawalCodeInput}
-                    onChange={(e) => setWithdrawalCodeInput(e.target.value)}
-                    className="flex-1 bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono tracking-widest focus:outline-none focus:border-indigo-500"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Fee Amount ({userCurrency})</label>
+                    <input
+                      type="number"
+                      placeholder={`e.g. 250 in ${userCurrency}`}
+                      value={regFeeAmount}
+                      onChange={(e) => setRegFeeAmount(e.target.value)}
+                      className="w-full bg-[#080b12] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-col justify-end">
+                    <button
+                      onClick={() => handleSetRegFee(true)}
+                      disabled={loading || !regFeeAmount}
+                      className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
+                    >
+                      Set Registration Fee Amount
+                    </button>
+                  </div>
+                </div>
+
+                {/* Registration Fee Action Buttons */}
+                <div className="flex flex-wrap gap-2 pt-2">
                   <button
-                    onClick={handleGenerateRandomPin}
-                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold transition"
+                    onClick={handleSendRegFeeEmail}
+                    disabled={loading || (!regFeeAmount && !user.registrationFeeAmount)}
+                    className="flex-1 min-w-[170px] py-2 px-3 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
                   >
-                    Random
+                    <Send className="w-3.5 h-3.5" /> Dispatch Invoice Email
                   </button>
+
                   <button
-                    onClick={handleSetWithdrawalCode}
-                    disabled={loading || withdrawalCodeInput.length !== 6}
-                    className="py-2 px-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition"
+                    onClick={handleMarkRegFeePaid}
+                    disabled={loading}
+                    className="flex-1 min-w-[170px] py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
                   >
-                    Save PIN
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Mark as Paid & Activate
+                  </button>
+
+                  <button
+                    onClick={handleRevokeRegFee}
+                    disabled={loading}
+                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-bold transition"
+                  >
+                    Waive / Revoke Fee
                   </button>
                 </div>
+              </div>
+
+              {/* Other Pending Fees & Invoices */}
+              <div className="p-4 bg-[#101625] border border-slate-800 rounded-xl space-y-3">
+                <h4 className="text-xs font-bold text-white flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-emerald-400" /> Additional Compliance & Platform Fees
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <select
+                    value={customFeeType}
+                    onChange={(e) => setCustomFeeType(e.target.value)}
+                    className="bg-[#080b12] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="processing">Processing Fee</option>
+                    <option value="tax">Compliance Tax</option>
+                    <option value="conversion">Conversion Fee</option>
+                    <option value="inactivity">Inactivity Charge</option>
+                    <option value="maintenance">Maintenance Fee</option>
+                  </select>
+
+                  <input
+                    type="text"
+                    placeholder="Fee Title / Label"
+                    value={customFeeLabel}
+                    onChange={(e) => setCustomFeeLabel(e.target.value)}
+                    className="bg-[#080b12] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+
+                  <input
+                    type="number"
+                    placeholder={`Amount in ${userCurrency}`}
+                    value={customFeeAmount}
+                    onChange={(e) => setCustomFeeAmount(e.target.value)}
+                    className="bg-[#080b12] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <button
+                  onClick={handleAddCustomFee}
+                  disabled={loading || !customFeeAmount}
+                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs transition"
+                >
+                  Attach Custom Fee Invoice
+                </button>
+
+                {/* Active Pending Fees List */}
+                {user.pendingFees && user.pendingFees.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-800">
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Active Invoiced Fees</span>
+                    {user.pendingFees.map((fee) => (
+                      <div key={fee._id} className="p-2.5 bg-[#080b12] border border-slate-800 rounded-lg flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold text-white flex items-center gap-1.5">
+                            {fee.label || fee.type}
+                            <span className={`px-1.5 py-0.2 rounded text-[9px] uppercase font-bold ${fee.paid ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
+                              {fee.paid ? 'Paid' : 'Unpaid'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono">{formatCurrency(fee.amount, 'USD')}</div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {!fee.paid && (
+                            <button
+                              onClick={() => handleMarkCustomFeePaid(fee._id)}
+                              className="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded text-[10px] font-bold"
+                            >
+                              Mark Paid
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleRemoveCustomFee(fee._id)}
+                            className="p-1 text-rose-400 hover:bg-rose-500/10 rounded"
+                            title="Delete Fee"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -703,6 +1005,7 @@ export default function AdminUserModal({ user, onClose, onUpdate, onRefreshUser 
               </button>
             </div>
           )}
+
         </div>
 
         {/* Modal Bottom Footer */}
